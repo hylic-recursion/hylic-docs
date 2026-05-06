@@ -15,8 +15,9 @@ concurrency:
   cancel-in-progress: false
 
 # Builds the mdBook and deploys to GitHub Pages. The workflow co-checks
-# out the sibling repos (hylic, hylic-pipeline) so the book's
-# `{{#include ../../../hylic*/...}}` snippets resolve.
+# out every sibling repo the book includes from (hylic, hylic-pipeline,
+# hylic-benchmark) so the book's `{{#include ../../../hylic*/...}}`
+# directives resolve under $GITHUB_WORKSPACE/<repo>/.
 
 jobs:
   build:
@@ -36,6 +37,11 @@ jobs:
         with:
           repository: hylic-recursion/hylic-pipeline
           path: hylic-pipeline
+      - name: Checkout hylic-benchmark
+        uses: actions/checkout@v4
+        with:
+          repository: hylic-recursion/hylic-benchmark
+          path: hylic-benchmark
       - uses: dtolnay/rust-toolchain@stable
       - name: install graphviz
         run: sudo apt-get update && sudo apt-get install -y graphviz

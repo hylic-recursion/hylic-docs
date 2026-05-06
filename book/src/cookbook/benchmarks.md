@@ -174,41 +174,29 @@ Further revisions can be added by appending `label=gitref` to
 the makefile target.
 
 <script>
+// Bench fragments are committed to hylic-docs/book/src/bench-results/
+// and copied to /bench-results/ at build time. Missing or failed loads
+// surface in the browser console; we do not silently degrade.
 async function loadBenchFragment(id, file) {
-    try {
-        const resp = await fetch('../bench-results/' + file);
-        if (resp.ok) {
-            document.getElementById(id).innerHTML = await resp.text();
-        } else {
-            document.getElementById(id).textContent = '(benchmark data not available — run the command above)';
-        }
-    } catch (e) {
-        document.getElementById(id).textContent = '(failed to load: ' + e.message + ')';
-    }
+    const resp = await fetch('../bench-results/' + file);
+    if (!resp.ok) throw new Error('bench-results/' + file + ': HTTP ' + resp.status);
+    document.getElementById(id).innerHTML = await resp.text();
 }
-loadBenchFragment('bench-quick', 'quick.html');
+loadBenchFragment('bench-quick',    'quick.html');
 loadBenchFragment('bench-overhead', 'overhead.html');
-loadBenchFragment('bench-matrix', 'matrix.html');
-loadBenchFragment('bench-modsim', 'modsim.html');
+loadBenchFragment('bench-matrix',   'matrix.html');
+loadBenchFragment('bench-modsim',   'modsim.html');
 
 (async function() {
-    try {
-        const resp = await fetch('../bench-results/matrix-analysis.html');
-        if (resp.ok) {
-            const html = await resp.text();
-            const el = document.getElementById('bench-matrix-analysis');
-            el.innerHTML = html;
-            el.querySelectorAll('script').forEach(old => {
-                const s = document.createElement('script');
-                s.textContent = old.textContent;
-                old.replaceWith(s);
-            });
-        } else {
-            document.getElementById('bench-matrix-analysis').textContent = '';
-        }
-    } catch (e) {
-        document.getElementById('bench-matrix-analysis').textContent = '';
-    }
+    const resp = await fetch('../bench-results/matrix-analysis.html');
+    if (!resp.ok) throw new Error('bench-results/matrix-analysis.html: HTTP ' + resp.status);
+    const el = document.getElementById('bench-matrix-analysis');
+    el.innerHTML = await resp.text();
+    el.querySelectorAll('script').forEach(old => {
+        const s = document.createElement('script');
+        s.textContent = old.textContent;
+        old.replaceWith(s);
+    });
 })();
 </script>
 
