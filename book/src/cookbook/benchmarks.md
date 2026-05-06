@@ -1,105 +1,40 @@
 # Benchmark results
 
-Wall-clock means from criterion across four harnesses. The
-**Overhead** harness pits `Fused` against handrolled
-single-threaded recursions to measure framework cost. The
-**Matrix** harness puts `Funnel` across its 16 policy variants
-alongside Rayon and a scoped pool, all parallel, across 14
-workload scenarios. **Module simulation** runs a synthetic
-dependency-graph resolver — the workload that originally
-motivated the library. **Quick** is a small subset of the
-Matrix grid, used to track changes during development.
+Wall-clock means from criterion across four harnesses. **Overhead**
+pits `Fused` against handrolled single-threaded recursions to measure
+framework cost. **Matrix** runs `Funnel` across its 16 policy variants
+alongside Rayon and a scoped pool, all parallel, on 14 workload
+scenarios. **Module simulation** runs a synthetic dependency-graph
+resolver. **Quick** is a development-iteration subset of the Matrix
+grid.
 
 <link rel="stylesheet" href="../bench-results/bench-style.css">
 
-## What the numbers say
-
-Sequential first. `Fused` lands within ±20% of `hand.seq`
-on every row of the Overhead bench, faster on 8 of 11. The
-spread against `real.seq` (a plain `fn f(&T) -> R` with no
-hylic types in sight) is within ±16%. The library's
-fold/treeish indirection is, in this regime, on the order of
-compiler-level noise rather than an integer multiple. The
-plausible reason is a uniform per-node shape that monomorphises
-predictably plus closures held inside `Fold` and `Treeish`
-that the compiler can inline through; whatever the cause, the
-practical statement is *parity*, not dominance.
-
-The parallel picture is more interesting. A `Funnel` variant
-is the row winner on 10 of 14 Matrix workloads. On the
-remaining 4 the row winner is handrolled and the nearest
-`Funnel` variant lies within a few percent. No single policy
-preset wins across the grid: shallow-wide workloads prefer
-`Shared` queues with `OnArrival` accumulation; deep-narrow
-prefer `PerWorker` with `OnFinalize`; the wake axis can move a
-row by 10–30% on its own. The 14-row table below is most
-useful read row-by-row — for any one workload, the policy that
-wins tells you something about the workload's shape.
-
-The Module-simulation harness picks at the same trade. On the
-four `_fast` rows (large-dense, large-sparse, small-dense,
-small-sparse) `Funnel` variants win — different policy axes
-per row, unsurprisingly given the Matrix story. On the `_slow`
-rows, where per-node work dominates and scheduling ceases to
-matter, the runners cluster.
-
-These properties of `Funnel` are statements about the source,
-not inferences from the benchmarks. Policies are monomorphised
-(`Funnel<P>` is generic, the entire walk specialises per
-policy, no runtime dispatch on strategy). Continuations are
-defunctionalised — `Cont<H, R>` is a three-variant enum
-(`Root`, `Direct`, `Slot`); the inner loop is `match cont` in
-a `loop`, no `Box<dyn FnOnce>` per step. Continuations and
-fold chains live in arenas (`ChainNode<H, R>` in a scoped
-`Arena`, `Cont<H, R>` in a `ContArena`, both released in bulk
-at the end of the pool's lifetime; no per-node `malloc`/`free`).
-Under the `OnArrival` accumulation policy, each child result
-is folded into its parent's heap on arrival via
-`P::Accumulate::deliver`, and the slot is freed; `OnFinalize`
-buffers until siblings are complete and then drains. The walk
-references the user's fold and treeish by `&'a _`, with the
-lifetime tied to the pool's `with(...)` scope; user closures
-are not cloned into worker queues. Queue topology is a
-compile-time choice — per-worker deques (local push, remote
-steal) or a single shared FIFO — and selection is per workload
-rather than universal.
-
-See the
-[Funnel deep-dive](../funnel/overview.md) for the walk, ticket
-system, and arena details, and
-[Policies and presets](../funnel/policies.md) for the policy
-traits.
-
 ## Interactive: Funnel axes viewer
 
-The Matrix bench output filtered by policy axis, marginalised
-on demand, with cell-level deviations from `real.rayon`.
+A per-cell view of the Matrix data, all values normalised to the
+`real.rayon` baseline (positive = slower than rayon, negative =
+faster). Three axis toggles fold groups of `Funnel` variants
+together; per-workload toggles include or exclude each scenario
+from the aggregated summaries. `noop` is excluded by default —
+the cell takes sub-millisecond and percentage deltas distort
+relative to scenarios with non-trivial work.
+
+Toggle a scenario off if its shape is not representative of the
+workload you care about; toggle a policy axis to marginalise it
+and see how the other two co-vary. The panels below the table
+recompute as the selection changes: per-axis mean deviation,
+pairwise axis interaction effects, and per-workload best/worst
+`Funnel` preset.
 
 <div id="bench-matrix-analysis">Loading...</div>
 
-## Overhead
-
-```
-make -C hylic-benchmark bench-overhead
-```
-
-<div id="bench-overhead">Loading...</div>
-
-The Overhead table also lists several parallel runners
-(`real.rayon`, `hylic-rayon`, `hand.rayon`, `hylic-parref+rayon`,
-`hylic-eager+rayon`) for cross-reference. They are not the
-denominators for sequential-overhead statements; a parallel
-runner beating a sequential one says that multiple cores are
-faster than one, not that the framework is slow.
-
-For a framework-vs-handrolled comparison in the parallel
-regime, `hylic-rayon` versus `real.rayon` is the
-apples-to-apples pair: within ±15% on most rows, with a
-worst-case +33% on `parse-lt_sm`. That is a real framework tax
-on the parallel path; whether it's tolerable depends on the
-choice between `Funnel` and a Rayon-backed executor.
-
 ## Matrix
+
+Sixteen `Funnel` policy variants × 14 workload scenarios, plus
+handrolled Rayon and a scoped-pool baseline. Each cell shows the
+wall-clock mean and the `+X%` deviation from the row's fastest
+entry; the row winner is marked `(best)`.
 
 ```
 make -C hylic-benchmark bench-matrix
@@ -107,32 +42,12 @@ make -C hylic-benchmark bench-matrix
 
 <div id="bench-matrix">Loading...</div>
 
-Each cell shows the wall-clock mean and the `+X%` deviation
-from the row's fastest entry; the row winner is marked
-`(best)`. Reading a few rows together brings out the
-policy-axis story.
-
-`wide_sm` (200 nodes, branching 20):
-`funnel.pw.arrv.push = 6.2ms (best)`, 20% ahead of both
-`hand.pool` and `hand.rayon` at 7.5ms. Wide fan-out plus
-immediate `OnArrival` delivery and per-worker deques keeps the
-push cheap and drains the child heap as siblings complete.
-
-`graph-hv_sm` (heavy edge-discovery, modelling a dependency
-resolver): `funnel.sh.fin.k2 = 16.4ms (best)`, 2% ahead of
-`hand.rayon` at 16.8ms. Dropping the wake frequency to every
-second child amortises the edge-discovery cost better than the
-handrolled approaches.
-
-The 4 rows where handrolled wins are `bal_sm`, `io_sm`,
-`graph-io_sm`, `noop_sm`. On `bal_sm`, `hand.rayon = 16.1ms`
-versus `funnel.sh.fin.push = 17.0ms` (+6%). `noop_sm` is the
-zero-work cell — dominated by per-node bookkeeping, absolute
-times sub-millisecond, percentage deltas distort. The
-framework cost is most visible there and unavoidable for any
-tree-shaped recursive parallelisation.
-
 ## Module simulation
+
+A synthetic dependency-graph resolver: eight workloads on two
+axes, sparse vs dense graph and fast vs slow per-node work. The
+`_fast` rows isolate scheduling cost; the `_slow` rows let
+per-node work dominate so runners converge.
 
 ```
 make -C hylic-benchmark bench-modsim
@@ -140,38 +55,33 @@ make -C hylic-benchmark bench-modsim
 
 <div id="bench-modsim">Loading...</div>
 
-Eight workloads on two axes — sparse vs dense graph, fast vs
-slow per-node work. On the four `_fast` rows, `Funnel`
-variants take three of four winners (`funnel.pw.fin.push =
-1.0ms` on `large-dense_fast`, `funnel.pw.arrv.push = 1.0ms`
-on `large-sparse_fast`, `funnel.sh.arrv.push = 0.3ms` on
-`small-sparse_fast`); the fourth, `small-dense_fast`, sits
-near 0.3ms across runners. For dependency-graph-shaped
-workloads with cheap per-node work — the common case for a
-module resolver — `Funnel` is the faster choice. Where
-per-node work dominates, scheduler choice ceases to matter and
-the runners converge.
+## Overhead
+
+Sequential framework cost: `Fused` against a handrolled
+`fn rec(n) -> R { … }` over the same workloads, plus a few
+parallel runners (`real.rayon`, `hylic-rayon`) for cross-reference.
+`hylic-rayon` versus `real.rayon` is the apples-to-apples pair
+for the parallel framework tax.
+
+```
+make -C hylic-benchmark bench-overhead
+```
+
+<div id="bench-overhead">Loading...</div>
 
 ## Quick
+
+A subset for development iteration: five runners (`real.rayon`
+plus four `Funnel` presets covering the queue × accumulation
+axes), nine workloads chosen for variation. The `-ab` form runs
+the same bench across multiple git revisions of `hylic` and
+archives results with a timestamp.
 
 ```
 make bench-quick-light
 ```
 
 <div id="bench-quick">Loading...</div>
-
-Five runners — `real.rayon` plus four `Funnel` variants
-covering both queue axes (PerWorker, Shared) and both
-accumulation axes (OnArrival, OnFinalize), all with `EveryK<4>`
-wake. Nine scenarios chosen for variation: `noop`, `hash`,
-`parse-lt`, `parse-hv`, `aggr`, `xform`, `bal`, `wide`,
-`graph-hv`. Near-parity scenarios (`io`, `deep`, `fin`,
-`graph-io`, `lg-dense`) are excluded.
-
-The `-ab` variants run the same bench across multiple git
-revisions of `hylic`, archiving each run with a timestamp.
-Further revisions can be added by appending `label=gitref` to
-the makefile target.
 
 <script>
 // Bench fragments are committed to hylic-docs/book/src/bench-results/
@@ -200,16 +110,43 @@ loadBenchFragment('bench-modsim',   'modsim.html');
 })();
 </script>
 
+## What the numbers say
+
+`Fused` lands close to the handrolled sequential baselines —
+within compiler-noise margins on the Overhead rows rather than
+integer multiples — so the closure-based fold/treeish surface is
+not paying for itself in single-threaded performance. On the
+parallel side, no single `Funnel` preset wins across the Matrix:
+shallow-wide workloads tend to favour shared queues with arrival
+delivery, deep-narrow workloads tend to favour per-worker deques
+with finalize-buffering, and the wake axis can move a row by
+itself. The viewer above is the practical way to find the preset
+for a particular workload shape; the row-by-row reading of the
+Matrix table is the same information without the marginalisation
+tools.
+
+The Module-simulation harness picks at the same trade in a more
+focused frame: the `_fast` rows show what scheduling decides when
+per-node work is cheap (the dependency-resolver case); the
+`_slow` rows show that scheduling stops mattering once the work
+itself dominates.
+
+The implementation that produces these properties — policies as
+generic parameters on `Funnel<P>` so each preset compiles to its
+own walk, defunctionalised continuations in scoped arenas, no
+per-step heap traffic — is documented in the
+[Funnel deep-dive](../funnel/overview.md). The numbers above are
+observations of the result, not derivations of the design.
+
 ## Workload scenarios
 
 Each scenario is a `TreeSpec` (node count, branching factor)
 and a `WorkSpec` (per-phase CPU burn amounts plus an optional
-I/O spin-wait). `busy_work` is the deterministic `u64` LCG
-loop inside `black_box`; `spin_wait_us` is a wall-clock
-busy-wait. The scenarios are synthetic — the intent is to
-cover a *shape* space (shallow-wide, deep-narrow,
-accumulate-heavy, finalize-heavy, I/O-bound, graph-discovery-
-heavy) rather than reproduce any specific production workload.
+I/O spin-wait). `busy_work` is a deterministic `u64` LCG loop
+inside `black_box`; `spin_wait_us` is a wall-clock busy-wait.
+The scenarios cover a *shape* space — shallow-wide, deep-narrow,
+accumulate-heavy, finalize-heavy, I/O-bound, graph-discovery —
+not any specific production workload.
 
 ```rust
 {{#include ../../../../hylic-benchmark/benches/support/scenario.rs:scenario_catalog}}
@@ -239,8 +176,32 @@ each axis, the rationale, and guidance on selecting a preset.
 
 </details>
 
-(Matrix and Module-simulation text tables refresh after the
-next `make bench-matrix` / `make bench-modsim` run.)
+<details>
+<summary>Matrix</summary>
+
+```
+{{#include ../bench-results/matrix.txt}}
+```
+
+</details>
+
+<details>
+<summary>Module simulation</summary>
+
+```
+{{#include ../bench-results/modsim.txt}}
+```
+
+</details>
+
+<details>
+<summary>Quick</summary>
+
+```
+{{#include ../bench-results/quick.txt}}
+```
+
+</details>
 
 ## Benchmark source
 
@@ -301,13 +262,13 @@ next `make bench-matrix` / `make bench-modsim` run.)
 ## Correctness
 
 Performance numbers are uninformative without correctness. The
-Funnel executor has a unit and integration suite under
+`Funnel` executor has a unit and integration suite under
 `hylic/src/exec/variant/funnel/tests/` covering the API, parity
-with the Fused baseline, and deterministic results across all
+with the `Fused` baseline, and deterministic results across all
 policy variants. An interleaving stress harness in
 `tests/interleaving.rs` and `tests/stress.rs` exercises the
 scheduler under aggressive steal patterns. Every benchmark
-harness asserts that the computed `R` matches a reference Fused
+harness asserts that the computed `R` matches a reference `Fused`
 run (`PreparedScenario::expected`) before timing begins; a
 policy variant producing a faster-but-incorrect answer would
 never reach the tables above.
