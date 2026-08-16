@@ -440,7 +440,7 @@ mod tests {
         let graph = treeish_visit(move |n: &usize, cb: &mut dyn FnMut(&usize)| {
             for &c in &children[*n] { cb(&c); }
         });
-        let fold = fold(|n: &usize| *n as u64, |h: &mut u64, c: &u64| *h += c, |h| h.clone());
+        let fold = fold(|n: &usize| *n as u64, |h: &mut u64, c: &u64| *h += c, |h| *h);
 
         let total = FUSED.run(&fold, &graph, &0);
         assert_eq!(total, 3); // 0 + 1 + 2

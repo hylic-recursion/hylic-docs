@@ -82,6 +82,7 @@ mod tests {
 
     /// Hooks into accumulate: conditionally skips small children.
     /// By not calling orig, the child result is never folded in.
+    #[expect(clippy::type_complexity, reason = "the hook's full shape is what the example shows")]
     fn skip_small_children(threshold: u64)
         -> impl Fn(&mut u64, &u64, &dyn Fn(&mut u64, &u64))
     {

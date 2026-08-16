@@ -14,7 +14,7 @@ pub fn show<N: 'static, H: 'static, R: std::fmt::Debug + 'static>(
 }
 
 /// Run a fold with fused and funnel executors, assert they agree.
-pub fn show_all_exec<N, H, R: std::fmt::Debug + PartialEq>(
+pub fn show_all_exec<N, H, R>(
     label: &str,
     fold: &dom::Fold<N, H, R>,
     graph: &graph::Treeish<N>,
@@ -22,7 +22,7 @@ pub fn show_all_exec<N, H, R: std::fmt::Debug + PartialEq>(
 ) where
     N: Clone + Send + 'static,
     H: 'static,
-    R: Clone + Send + 'static + PartialEq,
+    R: Clone + Send + 'static + std::fmt::Debug + PartialEq,
 {
     use hylic::exec::funnel;
     let expected = dom::FUSED.run(fold, graph, root);
