@@ -7,7 +7,6 @@ mod tests {
     use hylic::prelude::*;
     use insta::assert_snapshot;
 
-
     /// A Fibonacci node: just the number n.
     /// Branches into n-1 and n-2 until reaching base cases 0 or 1.
     #[derive(Clone)]
@@ -17,8 +16,11 @@ mod tests {
     fn fibonacci() {
         // Children of fib(n) are fib(n-1) and fib(n-2); fib(0) and fib(1) are leaves.
         let graph: Treeish<FibNode> = treeish(|n: &FibNode| {
-            if n.0 <= 1 { vec![] }
-            else { vec![FibNode(n.0 - 1), FibNode(n.0 - 2)] }
+            if n.0 <= 1 {
+                vec![]
+            } else {
+                vec![FibNode(n.0 - 1), FibNode(n.0 - 2)]
+            }
         });
 
         // init: leaves seed the heap with n; inner nodes seed with 0.

@@ -4,8 +4,8 @@
 
 #[cfg(test)]
 mod tests {
-    use hylic::prelude::*;
     use hylic::exec::funnel;
+    use hylic::prelude::*;
     use insta::assert_snapshot;
 
     /// Build a tree as a flat adjacency list + value array.
@@ -44,9 +44,13 @@ mod tests {
 
         // The treeish looks up children by index; no nested structs.
         let adj_for_graph = adj.clone();
-        let graph: Treeish<usize> = treeish_visit(move |n: &usize, cb: &mut dyn FnMut(&usize)| {
-            for &c in &adj_for_graph[*n] { cb(&c); }
-        });
+        let graph: Treeish<usize> = treeish_visit(
+            move |n: &usize, cb: &mut dyn FnMut(&usize)| {
+                for &c in &adj_for_graph[*n] {
+                    cb(&c);
+                }
+            },
+        );
 
         let vals_for_fold = vals.clone();
         let sum: Fold<usize, u64, u64> = fold(
@@ -80,8 +84,9 @@ mod tests {
             assert_eq!(sh.run(&sum, &graph, &0usize), expected);
         });
 
-        assert_snapshot!("parallel", format!(
-            "sum = {expected}, verified: fused, funnel(one-shot), funnel(wide), session, attach"
-        ));
+        assert_snapshot!(
+            "parallel",
+            format!("sum = {expected}, verified: fused, funnel(one-shot), funnel(wide), session, attach")
+        );
     }
 }

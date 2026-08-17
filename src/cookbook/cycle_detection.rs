@@ -4,10 +4,9 @@
 
 #[cfg(test)]
 mod tests {
-    use std::collections::{HashMap, HashSet};
     use hylic::prelude::*;
     use insta::assert_snapshot;
-
+    use std::collections::{HashMap, HashSet};
 
     /// A dependency graph defined as adjacency lists.
     /// Nodes are string IDs, edges are dependencies.
@@ -19,8 +18,14 @@ mod tests {
     impl DepGraph {
         fn new(edges: &[(&str, &[&str])]) -> Self {
             DepGraph {
-                edges: edges.iter()
-                    .map(|(k, v)| (k.to_string(), v.iter().map(|s| s.to_string()).collect()))
+                edges: edges
+                    .iter()
+                    .map(|(k, v)| {
+                        (
+                            k.to_string(),
+                            v.iter().map(|s| s.to_string()).collect(),
+                        )
+                    })
                     .collect(),
             }
         }
@@ -36,12 +41,18 @@ mod tests {
 
     impl DepNode {
         fn root(id: &str) -> Self {
-            DepNode { id: id.to_string(), ancestors: HashSet::new() }
+            DepNode {
+                id: id.to_string(),
+                ancestors: HashSet::new(),
+            }
         }
         fn child(&self, id: &str) -> Self {
             let mut ancestors = self.ancestors.clone();
             ancestors.insert(self.id.clone());
-            DepNode { id: id.to_string(), ancestors }
+            DepNode {
+                id: id.to_string(),
+                ancestors,
+            }
         }
         fn is_cycle(&self) -> bool {
             self.ancestors.contains(&self.id)
@@ -60,7 +71,7 @@ mod tests {
         let graph_data = DepGraph::new(&[
             ("A", &["B", "C"]),
             ("B", &["D"]),
-            ("C", &["D", "A"]),  // C → A creates a cycle
+            ("C", &["D", "A"]), // C → A creates a cycle
             ("D", &[]),
         ]);
 
@@ -68,15 +79,23 @@ mod tests {
         // set. When a node sees itself in that set, the treeish stops by
         // returning no children.
         let graph: Treeish<DepNode> = treeish(move |node: &DepNode| {
-            if node.is_cycle() { return vec![]; }
-            graph_data.edges.get(&node.id)
+            if node.is_cycle() {
+                return vec![];
+            }
+            graph_data
+                .edges
+                .get(&node.id)
                 .map(|deps| deps.iter().map(|d| node.child(d)).collect())
                 .unwrap_or_default()
         });
 
         let detect: Fold<DepNode, CycleResult, CycleResult> = fold(
             |node: &DepNode| CycleResult {
-                cycles:  if node.is_cycle() { vec![node.id.clone()] } else { vec![] },
+                cycles: if node.is_cycle() {
+                    vec![node.id.clone()]
+                } else {
+                    vec![]
+                },
                 visited: 1,
             },
             |heap: &mut CycleResult, child: &CycleResult| {
@@ -88,11 +107,15 @@ mod tests {
 
         let result: CycleResult = FUSED.run(&detect, &graph, &DepNode::root("A"));
 
-        assert_eq!(result.cycles, vec!["A"]);  // C → A cycle detected
-        assert_eq!(result.visited, 6);          // A, B, C, D, D, A(cycle)
+        assert_eq!(result.cycles, vec!["A"]); // C → A cycle detected
+        assert_eq!(result.visited, 6); // A, B, C, D, D, A(cycle)
 
-        assert_snapshot!("cycles", format!(
-            "cycles: {:?}, visited: {}", result.cycles, result.visited
-        ));
+        assert_snapshot!(
+            "cycles",
+            format!(
+                "cycles: {:?}, visited: {}",
+                result.cycles, result.visited
+            )
+        );
     }
 }
