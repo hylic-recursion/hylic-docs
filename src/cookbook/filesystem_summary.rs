@@ -9,14 +9,8 @@ mod tests {
     #[derive(Clone)]
     #[allow(dead_code)]
     enum FsEntry {
-        File {
-            name: String,
-            size: u64,
-        },
-        Dir {
-            name: String,
-            children: Vec<FsEntry>,
-        },
+        File { name: String, size: u64 },
+        Dir { name: String, children: Vec<FsEntry> },
     }
 
     impl FsEntry {
@@ -53,10 +47,7 @@ mod tests {
                     vec![
                         FsEntry::file("main.rs", 5000),
                         FsEntry::file("lib.rs", 3000),
-                        FsEntry::dir(
-                            "utils",
-                            vec![FsEntry::file("helpers.rs", 800)],
-                        ),
+                        FsEntry::dir("utils", vec![FsEntry::file("helpers.rs", 800)]),
                     ],
                 ),
                 FsEntry::file("Cargo.toml", 400),
@@ -64,15 +55,13 @@ mod tests {
         );
 
         // Files are implicit leaves; only directories produce children.
-        let graph: Treeish<FsEntry> = treeish_visit(
-            |entry: &FsEntry, cb: &mut dyn FnMut(&FsEntry)| {
-                if let FsEntry::Dir { children, .. } = entry {
-                    for child in children {
-                        cb(child);
-                    }
+        let graph: Treeish<FsEntry> = treeish_visit(|entry: &FsEntry, cb: &mut dyn FnMut(&FsEntry)| {
+            if let FsEntry::Dir { children, .. } = entry {
+                for child in children {
+                    cb(child);
                 }
-            },
-        );
+            }
+        });
 
         // Structured heap — multiple metrics tracked in one pass. H = R = Summary.
         let summarize: Fold<FsEntry, Summary, Summary> = fold(

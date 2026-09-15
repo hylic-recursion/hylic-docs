@@ -82,11 +82,7 @@ mod tests {
         }
 
         let graph: Treeish<N> = treeish(|n: &N| n.children.clone());
-        let f: Fold<N, u64, u64> = fold(
-            |n: &N| n.val,
-            |h: &mut u64, c: &u64| *h += c,
-            |h: &u64| *h,
-        );
+        let f: Fold<N, u64, u64> = fold(|n: &N| n.val, |h: &mut u64, c: &u64| *h += c, |h: &u64| *h);
         let root = N {
             val: 1,
             children: vec![N {
@@ -118,11 +114,7 @@ mod tests {
         }
 
         let graph: Treeish<Dir> = treeish(|d: &Dir| d.children.clone());
-        let f: Fold<Dir, u64, u64> = fold(
-            |d: &Dir| d.size,
-            |h: &mut u64, c: &u64| *h += c,
-            |h: &u64| *h,
-        );
+        let f: Fold<Dir, u64, u64> = fold(|d: &Dir| d.size, |h: &mut u64, c: &u64| *h += c, |h: &u64| *h);
 
         let logged: Fold<Dir, u64, u64> = f.wrap_init(|d: &Dir, orig: &dyn Fn(&Dir) -> u64| orig(d));
 
@@ -148,11 +140,7 @@ mod tests {
         }
 
         let graph: Treeish<Dir> = treeish(|d: &Dir| d.children.clone());
-        let size_fold: Fold<Dir, u64, u64> = fold(
-            |d: &Dir| d.size,
-            |h: &mut u64, c: &u64| *h += c,
-            |h: &u64| *h,
-        );
+        let size_fold: Fold<Dir, u64, u64> = fold(|d: &Dir| d.size, |h: &mut u64, c: &u64| *h += c, |h: &u64| *h);
 
         let both: Fold<Dir, (u64, usize), (u64, usize)> = size_fold.product(&depth_fold());
         let tree = Dir {
@@ -181,11 +169,7 @@ mod tests {
             children: Vec<N>,
         }
 
-        let f: Fold<N, u64, u64> = fold(
-            |n: &N| n.val,
-            |h: &mut u64, c: &u64| *h += c,
-            |h: &u64| *h,
-        );
+        let f: Fold<N, u64, u64> = fold(|n: &N| n.val, |h: &mut u64, c: &u64| *h += c, |h: &u64| *h);
         let root = N {
             val: 1,
             children: vec![N {
@@ -235,23 +219,11 @@ mod tests {
         };
 
         // Shared (Arc):
-        let r1: u64 = sdom::FUSED.run(
-            &sdom::fold(init, acc, fin),
-            &treeish_visit(children),
-            &root,
-        );
+        let r1: u64 = sdom::FUSED.run(&sdom::fold(init, acc, fin), &treeish_visit(children), &root);
         // Local (Rc):
-        let r2: u64 = ldom::FUSED.run(
-            &ldom::fold(init, acc, fin),
-            &treeish_visit(children),
-            &root,
-        );
+        let r2: u64 = ldom::FUSED.run(&ldom::fold(init, acc, fin), &treeish_visit(children), &root);
         // Owned (Box):
-        let r3: u64 = odom::FUSED.run(
-            &odom::fold(init, acc, fin),
-            &treeish_visit(children),
-            &root,
-        );
+        let r3: u64 = odom::FUSED.run(&odom::fold(init, acc, fin), &treeish_visit(children), &root);
 
         assert_eq!(r1, r2);
         assert_eq!(r2, r3);
@@ -270,11 +242,7 @@ mod tests {
         }
 
         let graph: Treeish<N> = treeish(|n: &N| n.children.clone());
-        let f: Fold<N, u64, u64> = fold(
-            |n: &N| n.val,
-            |h: &mut u64, c: &u64| *h += c,
-            |h: &u64| *h,
-        );
+        let f: Fold<N, u64, u64> = fold(|n: &N| n.val, |h: &mut u64, c: &u64| *h += c, |h: &u64| *h);
         let root = N {
             val: 1,
             children: vec![N {
@@ -330,13 +298,11 @@ mod tests {
 
         // Flat data — nodes are indices, children from adjacency list:
         let adj: Vec<Vec<usize>> = vec![vec![1, 2], vec![], vec![]];
-        let g4: Treeish<usize> = treeish_visit(
-            move |n: &usize, cb: &mut dyn FnMut(&usize)| {
-                for &c in &adj[*n] {
-                    cb(&c);
-                }
-            },
-        );
+        let g4: Treeish<usize> = treeish_visit(move |n: &usize, cb: &mut dyn FnMut(&usize)| {
+            for &c in &adj[*n] {
+                cb(&c);
+            }
+        });
         assert_eq!(g4.apply(&0).len(), 2);
     }
     // ANCHOR_END: treeish_constructors
@@ -353,11 +319,7 @@ mod tests {
         }
 
         let graph: Treeish<Node> = treeish(|n: &Node| n.children.clone());
-        let f: Fold<Node, u64, u64> = fold(
-            |n: &Node| n.value,
-            |h: &mut u64, c: &u64| *h += c,
-            |h: &u64| *h,
-        );
+        let f: Fold<Node, u64, u64> = fold(|n: &Node| n.value, |h: &mut u64, c: &u64| *h += c, |h: &u64| *h);
 
         let root = Node {
             value: 1,
@@ -394,11 +356,7 @@ mod tests {
             cc.fetch_add(1, Ordering::Relaxed);
             if *n == 0 { vec![] } else { vec![n - 1] }
         });
-        let f: Fold<u64, u64, u64> = fold(
-            |n: &u64| *n,
-            |h: &mut u64, c: &u64| *h += c,
-            |h: &u64| *h,
-        );
+        let f: Fold<u64, u64, u64> = fold(|n: &u64| *n, |h: &mut u64, c: &u64| *h += c, |h: &u64| *h);
 
         let cached: Treeish<u64> = memoize_treeish(&graph);
         let _ = FUSED.run(&f, &cached, &3u64);
@@ -463,11 +421,7 @@ mod tests {
         }
 
         let graph: Treeish<N> = treeish(|n: &N| n.children.clone());
-        let f: Fold<N, u64, u64> = fold(
-            |n: &N| n.val,
-            |h: &mut u64, c: &u64| *h += c,
-            |h: &u64| *h,
-        );
+        let f: Fold<N, u64, u64> = fold(|n: &N| n.val, |h: &mut u64, c: &u64| *h += c, |h: &u64| *h);
 
         let with_flag: Fold<N, u64, (u64, bool)> = f.zipmap(|r: &u64| *r > 5);
         let root = N {
@@ -500,11 +454,7 @@ mod tests {
             children: Vec<N>,
         }
 
-        let f: Fold<N, u64, u64> = fold(
-            |n: &N| n.val,
-            |h: &mut u64, c: &u64| *h += c,
-            |h: &u64| *h,
-        );
+        let f: Fold<N, u64, u64> = fold(|n: &N| n.val, |h: &mut u64, c: &u64| *h += c, |h: &u64| *h);
 
         // Change node type: String → N.
         let by_name: Fold<String, u64, u64> = f.contramap_n(|s: &String| N {
@@ -577,18 +527,12 @@ mod tests {
             vec![],     // node 1 → leaf
             vec![],     // node 2 → leaf
         ];
-        let graph = treeish_visit(
-            move |n: &usize, cb: &mut dyn FnMut(&usize)| {
-                for &c in &children[*n] {
-                    cb(&c);
-                }
-            },
-        );
-        let fold = fold(
-            |n: &usize| *n as u64,
-            |h: &mut u64, c: &u64| *h += c,
-            |h| *h,
-        );
+        let graph = treeish_visit(move |n: &usize, cb: &mut dyn FnMut(&usize)| {
+            for &c in &children[*n] {
+                cb(&c);
+            }
+        });
+        let fold = fold(|n: &usize| *n as u64, |h: &mut u64, c: &u64| *h += c, |h| *h);
 
         let total = FUSED.run(&fold, &graph, &0);
         assert_eq!(total, 3); // 0 + 1 + 2
@@ -607,11 +551,7 @@ mod tests {
         }
 
         // The Dir-fold reads d.size and nothing else.
-        let dir_fold: Fold<Dir, u64, u64> = fold(
-            |d: &Dir| d.size,
-            |h: &mut u64, c: &u64| *h += c,
-            |h: &u64| *h,
-        );
+        let dir_fold: Fold<Dir, u64, u64> = fold(|d: &Dir| d.size, |h: &mut u64, c: &u64| *h += c, |h: &u64| *h);
 
         // Flat data for the same logical tree.
         let sizes: Vec<u64> = vec![10, 200, 50];
@@ -624,13 +564,11 @@ mod tests {
             size: sizes[*i],
             children: vec![],
         });
-        let flat_graph: Treeish<usize> = treeish_visit(
-            move |i: &usize, cb: &mut dyn FnMut(&usize)| {
-                for &c in &adj[*i] {
-                    cb(&c);
-                }
-            },
-        );
+        let flat_graph: Treeish<usize> = treeish_visit(move |i: &usize, cb: &mut dyn FnMut(&usize)| {
+            for &c in &adj[*i] {
+                cb(&c);
+            }
+        });
 
         let total: u64 = FUSED.run(&flat_fold, &flat_graph, &0);
         assert_eq!(total, 260);
@@ -650,11 +588,8 @@ mod tests {
 
         // The flat-fold reads sizes[*i] from a captured array.
         let sizes: Vec<u64> = vec![10, 200, 50];
-        let flat_fold: Fold<usize, u64, u64> = fold(
-            move |i: &usize| sizes[*i],
-            |h: &mut u64, c: &u64| *h += c,
-            |h: &u64| *h,
-        );
+        let flat_fold: Fold<usize, u64, u64> =
+            fold(move |i: &usize| sizes[*i], |h: &mut u64, c: &u64| *h += c, |h: &u64| *h);
 
         // The same logical tree as a struct.
         let root = Dir {
@@ -771,24 +706,19 @@ mod tests {
 
         // The "registry" — flat data, not a tree.
         let mut modules: HashMap<String, Vec<String>> = HashMap::new();
-        modules.insert(
-            "app".into(),
-            vec!["db".into(), "auth".into()],
-        );
+        modules.insert("app".into(), vec!["db".into(), "auth".into()]);
         modules.insert("db".into(), vec![]);
         modules.insert("auth".into(), vec!["db".into()]);
 
         // Edge function: given a module name, produce its dependency seeds.
         let reg = modules.clone();
-        let seeds_from_node: Edgy<String, String> = edgy_visit(
-            move |name: &String, cb: &mut dyn FnMut(&String)| {
-                if let Some(deps) = reg.get(name) {
-                    for dep in deps {
-                        cb(dep);
-                    }
+        let seeds_from_node: Edgy<String, String> = edgy_visit(move |name: &String, cb: &mut dyn FnMut(&String)| {
+            if let Some(deps) = reg.get(name) {
+                for dep in deps {
+                    cb(dep);
                 }
-            },
-        );
+            }
+        });
 
         // Fold: collect every reachable name.
         let f: Fold<String, Vec<String>, Vec<String>> = fold(
@@ -797,11 +727,8 @@ mod tests {
             |heap: &Vec<String>| heap.clone(),
         );
 
-        let pipeline: SeedPipeline<Shared, String, String, Vec<String>, Vec<String>> = SeedPipeline::new(
-            |seed: &String| seed.clone(),
-            seeds_from_node,
-            &f,
-        );
+        let pipeline: SeedPipeline<Shared, String, String, Vec<String>, Vec<String>> =
+            SeedPipeline::new(|seed: &String| seed.clone(), seeds_from_node, &f);
 
         let result: Vec<String> = pipeline.run_from_slice(&FUSED, &["app".to_string()], Vec::new());
         assert!(result.contains(&"app".to_string()));
@@ -816,23 +743,18 @@ mod tests {
         use std::collections::HashMap;
 
         let mut modules: HashMap<String, Vec<String>> = HashMap::new();
-        modules.insert(
-            "app".into(),
-            vec!["db".into(), "auth".into()],
-        );
+        modules.insert("app".into(), vec!["db".into(), "auth".into()]);
         modules.insert("db".into(), vec![]);
         modules.insert("auth".into(), vec!["db".into()]);
 
         let reg = modules.clone();
-        let seeds_from_node: Edgy<String, String> = edgy_visit(
-            move |name: &String, cb: &mut dyn FnMut(&String)| {
-                if let Some(deps) = reg.get(name) {
-                    for dep in deps {
-                        cb(dep);
-                    }
+        let seeds_from_node: Edgy<String, String> = edgy_visit(move |name: &String, cb: &mut dyn FnMut(&String)| {
+            if let Some(deps) = reg.get(name) {
+                for dep in deps {
+                    cb(dep);
                 }
-            },
-        );
+            }
+        });
 
         let f: Fold<String, Vec<String>, Vec<String>> = fold(
             |name: &String| vec![name.clone()],
@@ -840,17 +762,11 @@ mod tests {
             |heap: &Vec<String>| heap.clone(),
         );
 
-        let pipeline: SeedPipeline<Shared, String, String, Vec<String>, Vec<String>> = SeedPipeline::new(
-            |seed: &String| seed.clone(),
-            seeds_from_node,
-            &f,
-        );
+        let pipeline: SeedPipeline<Shared, String, String, Vec<String>, Vec<String>> =
+            SeedPipeline::new(|seed: &String| seed.clone(), seeds_from_node, &f);
 
-        let result: Vec<String> = pipeline.run_from_slice(
-            &exec(funnel::Spec::default(4)),
-            &["app".to_string()],
-            Vec::new(),
-        );
+        let result: Vec<String> =
+            pipeline.run_from_slice(&exec(funnel::Spec::default(4)), &["app".to_string()], Vec::new());
         assert!(result.contains(&"app".to_string()));
     }
     // ANCHOR_END: seed_pipeline_parallel
@@ -882,11 +798,7 @@ mod tests {
         );
 
         // Owned: one-shot construction; not Clone.
-        let _owned = hylic::domain::owned::fold(
-            |n: &u64| *n,
-            |h: &mut u64, c: &u64| *h += c,
-            |h: &u64| *h,
-        );
+        let _owned = hylic::domain::owned::fold(|n: &u64| *n, |h: &mut u64, c: &u64| *h += c, |h: &u64| *h);
     }
     // ANCHOR_END: domains_three_folds
 
@@ -898,11 +810,7 @@ mod tests {
         use hylic::prelude::*;
 
         let t: Treeish<u64> = treeish(|n: &u64| if *n > 0 { vec![*n - 1] } else { vec![] });
-        let fld: Fold<u64, u64, u64> = fold(
-            |n: &u64| *n,
-            |h: &mut u64, c: &u64| *h += c,
-            |h: &u64| *h,
-        );
+        let fld: Fold<u64, u64, u64> = fold(|n: &u64| *n, |h: &mut u64, c: &u64| *h += c, |h: &u64| *h);
 
         // Wrap init to add +1 at each node.
         let wi = Shared::wrap_init_lift::<u64, u64, u64, _>(|n, orig| orig(n) + 1);
@@ -940,11 +848,7 @@ mod tests {
 
         let tp: TreeishPipeline<Shared, Node, u64, u64> = TreeishPipeline::new(
             treeish(|n: &Node| n.children.clone()),
-            &fold(
-                |n: &Node| n.value,
-                |h: &mut u64, c: &u64| *h += c,
-                |h: &u64| *h,
-            ),
+            &fold(|n: &Node| n.value, |h: &mut u64, c: &u64| *h += c, |h: &u64| *h),
         );
 
         let r: (u64, bool) = tp
@@ -978,13 +882,7 @@ mod tests {
                     deps: vec!["db".into()],
                 },
             );
-            m.insert(
-                "db".into(),
-                Mod {
-                    cost: 2,
-                    deps: vec![],
-                },
-            );
+            m.insert("db".into(), Mod { cost: 2, deps: vec![] });
             m
         });
         let reg_grow = reg.clone();
@@ -996,16 +894,12 @@ mod tests {
                     cb(d);
                 }
             }),
-            &fold(
-                |n: &Mod| n.cost,
-                |h: &mut u64, c: &u64| *h += c,
-                |h: &u64| *h,
-            ),
+            &fold(|n: &Mod| n.cost, |h: &mut u64, c: &u64| *h += c, |h: &u64| *h),
         );
 
-        let r: u64 = sp
-            .filter_seeds(|s: &String| !s.starts_with('_'))
-            .run_from_slice(&FUSED, &["app".to_string()], 0u64);
+        let r: u64 =
+            sp.filter_seeds(|s: &String| !s.starts_with('_'))
+                .run_from_slice(&FUSED, &["app".to_string()], 0u64);
 
         // Reachable modules: app (cost 1) + db (cost 2) = 3.
         assert_eq!(r, 3);
@@ -1031,11 +925,7 @@ mod tests {
 
         let tp: TreeishPipeline<Shared, Node, u64, u64> = TreeishPipeline::new(
             treeish(|n: &Node| n.children.clone()),
-            &fold(
-                |n: &Node| n.value,
-                |h: &mut u64, c: &u64| *h += c,
-                |h: &u64| *h,
-            ),
+            &fold(|n: &Node| n.value, |h: &mut u64, c: &u64| *h += c, |h: &u64| *h),
         );
         assert_eq!(tp.run_from_node(&FUSED, &root), 7);
     }
@@ -1067,11 +957,7 @@ mod tests {
 
         let tp: TreeishPipeline<Shared, Node, u64, u64> = TreeishPipeline::new(
             treeish(|n: &Node| n.children.clone()),
-            &fold(
-                |n: &Node| n.value,
-                |h: &mut u64, c: &u64| *h += c,
-                |h: &u64| *h,
-            ),
+            &fold(|n: &Node| n.value, |h: &mut u64, c: &u64| *h += c, |h: &u64| *h),
         );
 
         let r: (u64, bool) = tp
@@ -1091,11 +977,7 @@ mod tests {
 
         let tp: TreeishPipeline<Shared, u64, u64, u64> = TreeishPipeline::new(
             treeish(|n: &u64| if *n > 0 { vec![*n - 1] } else { vec![] }),
-            &fold(
-                |n: &u64| *n,
-                |h: &mut u64, c: &u64| *h += c,
-                |h: &u64| *h,
-            ),
+            &fold(|n: &u64| *n, |h: &mut u64, c: &u64| *h += c, |h: &u64| *h),
         );
 
         let r: String = tp
@@ -1126,11 +1008,7 @@ mod tests {
         use hylic_pipeline::{OwnedPipeline, PipelineExecOnce};
 
         let graph = odom::edgy::treeish(|n: &u64| if *n > 0 { vec![*n - 1] } else { vec![] });
-        let fld = odom::fold(
-            |n: &u64| *n,
-            |h: &mut u64, c: &u64| *h += c,
-            |h: &u64| *h,
-        );
+        let fld = odom::fold(|n: &u64| *n, |h: &mut u64, c: &u64| *h += c, |h: &u64| *h);
 
         let r: u64 = OwnedPipeline::new(graph, fld).run_from_node_once(&odom::FUSED, &5u64);
         // 5+4+3+2+1+0 = 15.
@@ -1195,11 +1073,7 @@ mod tests {
             counter: counter.clone(),
         };
         let t = treeish(|n: &u64| if *n > 0 { vec![*n - 1] } else { vec![] });
-        let f = fold(
-            |n: &u64| *n,
-            |h: &mut u64, c: &u64| *h += c,
-            |h: &u64| *h,
-        );
+        let f = fold(|n: &u64| *n, |h: &mut u64, c: &u64| *h += c, |h: &u64| *h);
         let r: u64 = lift.run_on(&FUSED, t, f, &3u64);
         assert_eq!(r, 6); // 3 + 2 + 1 + 0
         assert_eq!(*counter.lock().unwrap(), 4); // four init calls
@@ -1225,11 +1099,7 @@ mod tests {
 
         let tp: TreeishPipeline<Shared, Node, u64, u64> = TreeishPipeline::new(
             treeish(|n: &Node| n.ch.clone()),
-            &fold(
-                |n: &Node| n.v,
-                |h: &mut u64, c: &u64| *h += c,
-                |h: &u64| *h,
-            ),
+            &fold(|n: &Node| n.v, |h: &mut u64, c: &u64| *h += c, |h: &u64| *h),
         );
 
         let trace: ExplainerResult<Node, u64, u64> = tp.explain().run_from_node(&FUSED, &root);
@@ -1249,11 +1119,7 @@ mod tests {
         use hylic::prelude::*;
 
         let t: Treeish<u64> = treeish(|n: &u64| if *n > 0 { vec![*n - 1] } else { vec![] });
-        let fld: Fold<u64, u64, u64> = fold(
-            |n: &u64| *n,
-            |h: &mut u64, c: &u64| *h += c,
-            |h: &u64| *h,
-        );
+        let fld: Fold<u64, u64, u64> = fold(|n: &u64| *n, |h: &mut u64, c: &u64| *h += c, |h: &u64| *h);
 
         let l1 = Shared::wrap_init_lift::<u64, u64, u64, _>(|n, orig| orig(n) + 1);
         let l2 = Shared::zipmap_lift::<u64, u64, u64, bool, _>(|r: &u64| *r > 5);
@@ -1301,11 +1167,7 @@ mod tests {
             ],
         };
 
-        let f: Fold<TreeNode, u64, u64> = fold(
-            |n: &TreeNode| n.value,
-            |h: &mut u64, r: &u64| *h += r,
-            |h: &u64| *h,
-        );
+        let f: Fold<TreeNode, u64, u64> = fold(|n: &TreeNode| n.value, |h: &mut u64, r: &u64| *h += r, |h: &u64| *h);
         let root = graph.nodes[0].clone();
         let total: u64 = FUSED.run(&f, &graph, &root);
         assert_eq!(total, 6);

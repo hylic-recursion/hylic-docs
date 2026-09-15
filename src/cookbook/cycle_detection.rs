@@ -20,12 +20,7 @@ mod tests {
             DepGraph {
                 edges: edges
                     .iter()
-                    .map(|(k, v)| {
-                        (
-                            k.to_string(),
-                            v.iter().map(|s| s.to_string()).collect(),
-                        )
-                    })
+                    .map(|(k, v)| (k.to_string(), v.iter().map(|s| s.to_string()).collect()))
                     .collect(),
             }
         }
@@ -91,11 +86,7 @@ mod tests {
 
         let detect: Fold<DepNode, CycleResult, CycleResult> = fold(
             |node: &DepNode| CycleResult {
-                cycles: if node.is_cycle() {
-                    vec![node.id.clone()]
-                } else {
-                    vec![]
-                },
+                cycles: if node.is_cycle() { vec![node.id.clone()] } else { vec![] },
                 visited: 1,
             },
             |heap: &mut CycleResult, child: &CycleResult| {
@@ -112,10 +103,7 @@ mod tests {
 
         assert_snapshot!(
             "cycles",
-            format!(
-                "cycles: {:?}, visited: {}",
-                result.cycles, result.visited
-            )
+            format!("cycles: {:?}, visited: {}", result.cycles, result.visited)
         );
     }
 }

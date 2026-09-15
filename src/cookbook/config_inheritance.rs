@@ -21,10 +21,7 @@ mod tests {
         fn new(name: &str, overrides: &[(&str, &str)], children: Vec<ConfigScope>) -> Self {
             ConfigScope {
                 name: name.into(),
-                overrides: overrides
-                    .iter()
-                    .map(|(k, v)| (k.to_string(), v.to_string()))
-                    .collect(),
+                overrides: overrides.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
                 children,
             }
         }
@@ -55,10 +52,7 @@ mod tests {
                         &[("font_size", "14"), ("rate_limit", "1000")],
                     )],
                 ),
-                ConfigScope::leaf(
-                    "development",
-                    &[("debug", "true"), ("theme", "light")],
-                ),
+                ConfigScope::leaf("development", &[("debug", "true"), ("theme", "light")]),
             ],
         );
 
@@ -84,28 +78,12 @@ mod tests {
 
         // Global scope sees all keys from all descendants,
         // but its own values win for "color", "font_size", "theme".
-        assert_eq!(
-            result.merged.get("color").unwrap(),
-            "blue"
-        );
-        assert_eq!(
-            result.merged.get("theme").unwrap(),
-            "light"
-        ); // parent wins
-        assert_eq!(
-            result.merged.get("debug").unwrap(),
-            "false"
-        ); // production's value
-        assert_eq!(
-            result.merged.get("rate_limit").unwrap(),
-            "1000"
-        );
+        assert_eq!(result.merged.get("color").unwrap(), "blue");
+        assert_eq!(result.merged.get("theme").unwrap(), "light"); // parent wins
+        assert_eq!(result.merged.get("debug").unwrap(), "false"); // production's value
+        assert_eq!(result.merged.get("rate_limit").unwrap(), "1000");
 
-        let display: Vec<String> = result
-            .merged
-            .iter()
-            .map(|(k, v)| format!("{k}={v}"))
-            .collect();
+        let display: Vec<String> = result.merged.iter().map(|(k, v)| format!("{k}={v}")).collect();
         assert_snapshot!("config", display.join(", "));
     }
 }

@@ -44,13 +44,11 @@ mod tests {
 
         // The treeish looks up children by index; no nested structs.
         let adj_for_graph = adj.clone();
-        let graph: Treeish<usize> = treeish_visit(
-            move |n: &usize, cb: &mut dyn FnMut(&usize)| {
-                for &c in &adj_for_graph[*n] {
-                    cb(&c);
-                }
-            },
-        );
+        let graph: Treeish<usize> = treeish_visit(move |n: &usize, cb: &mut dyn FnMut(&usize)| {
+            for &c in &adj_for_graph[*n] {
+                cb(&c);
+            }
+        });
 
         let vals_for_fold = vals.clone();
         let sum: Fold<usize, u64, u64> = fold(

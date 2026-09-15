@@ -24,9 +24,6 @@ where
     let expected = dom::FUSED.run(fold, graph, root);
     let funnel_spec = funnel::Spec::default(4);
     let funnel_result = dom::exec(funnel_spec).run(fold, graph, root);
-    assert_eq!(
-        funnel_result, expected,
-        "Funnel disagreed"
-    );
+    assert_eq!(funnel_result, expected, "Funnel disagreed");
     eprintln!("{label}: {expected:?}");
 }

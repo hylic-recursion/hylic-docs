@@ -63,9 +63,7 @@ mod tests {
         // Node = Either<ResolveError, Module>. `seeds_for_fallible` adapts a
         // valid-side edge function so errors produce no seeds.
         let seeds_from_node: Edgy<Either<ResolveError, Module>, String> =
-            seeds_for_fallible(edgy(move |module: &Module| {
-                module.deps.clone()
-            }));
+            seeds_for_fallible(edgy(move |module: &Module| module.deps.clone()));
 
         // grow: dependency name → Either<Error, Module>.
         let grow = {
@@ -73,10 +71,7 @@ mod tests {
             move |dep_name: &String| -> Either<ResolveError, Module> {
                 match reg.0.get(dep_name) {
                     Some(m) => Either::Right(m.clone()),
-                    None => Either::Left(ResolveError(format!(
-                        "not found: {}",
-                        dep_name
-                    ))),
+                    None => Either::Left(ResolveError(format!("not found: {}", dep_name))),
                 }
             }
         };

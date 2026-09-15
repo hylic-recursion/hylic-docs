@@ -57,12 +57,8 @@ mod tests {
             ("link", 150, &[]),
         ]);
         let map = reg.0.clone();
-        let g: Treeish<Task> = treeish(move |task: &Task| {
-            task.deps
-                .iter()
-                .filter_map(|d| map.get(d).cloned())
-                .collect()
-        });
+        let g: Treeish<Task> =
+            treeish(move |task: &Task| task.deps.iter().filter_map(|d| map.get(d).cloned()).collect());
         let root = reg.get("app").unwrap().clone();
         (g, root)
     }
@@ -93,10 +89,7 @@ mod tests {
 
     /// Hooks into accumulate: conditionally skips small children.
     /// By not calling orig, the child result is never folded in.
-    #[expect(
-        clippy::type_complexity,
-        reason = "the hook's full shape is what the example shows"
-    )]
+    #[expect(clippy::type_complexity, reason = "the hook's full shape is what the example shows")]
     fn skip_small_children(threshold: u64) -> impl Fn(&mut u64, &u64, &dyn Fn(&mut u64, &u64)) {
         move |heap: &mut u64, child: &u64, orig: &dyn Fn(&mut u64, &u64)| {
             if *child >= threshold {
@@ -144,13 +137,7 @@ mod tests {
         let total = FUSED.run(&fold, &graph, &root);
         let names: Vec<String> = visited.lock().unwrap().clone();
         assert_eq!(total, 800);
-        assert_snapshot!(
-            "visit_logger",
-            format!(
-                "total={total}, visited: {}",
-                names.join(" → ")
-            )
-        );
+        assert_snapshot!("visit_logger", format!("total={total}, visited: {}", names.join(" → ")));
     }
 
     #[test]
@@ -160,10 +147,7 @@ mod tests {
         let total = FUSED.run(&fold, &graph, &root);
         // app(50) + compile(200+typecheck 300) = 550; parse(100) and link(150) skipped
         assert_eq!(total, 550);
-        assert_snapshot!(
-            "skip_small",
-            format!("total={total} (small children skipped)")
-        );
+        assert_snapshot!("skip_small", format!("total={total} (small children skipped)"));
     }
 
     #[test]
@@ -173,26 +157,16 @@ mod tests {
         let total = FUSED.run(&fold, &graph, &root);
         // compile=min(600,500)=500, link=150, app=min(50+500+150,500)=500
         assert_eq!(total, 500);
-        assert_snapshot!(
-            "clamp_at",
-            format!("total={total} (clamped at 500)")
-        );
+        assert_snapshot!("clamp_at", format!("total={total} (clamped at 500)"));
     }
 
     #[test]
     fn test_classify() {
         let (graph, root) = setup();
-        let (total, category) = FUSED.run(
-            &base_fold().zipmap(classify),
-            &graph,
-            &root,
-        );
+        let (total, category) = FUSED.run(&base_fold().zipmap(classify), &graph, &root);
         assert_eq!(total, 800);
         assert_eq!(category, "critical");
-        assert_snapshot!(
-            "classify",
-            format!("total={total}, category={category}")
-        );
+        assert_snapshot!("classify", format!("total={total}, category={category}"));
     }
 
     #[test]
@@ -202,10 +176,7 @@ mod tests {
         let total = FUSED.run(&base_fold(), &filtered, &root);
         // parse(100) pruned: app(50)+compile(200)+typecheck(300)+link(150) = 700
         assert_eq!(total, 700);
-        assert_snapshot!(
-            "only_costly",
-            format!("total={total} (deps with cost < 150 pruned)")
-        );
+        assert_snapshot!("only_costly", format!("total={total} (deps with cost < 150 pruned)"));
     }
 
     #[test]
@@ -221,10 +192,7 @@ mod tests {
         let map = reg.0.clone();
         let graph = treeish(move |task: &Task| {
             *vc.lock().unwrap() += 1;
-            task.deps
-                .iter()
-                .filter_map(|d| map.get(d).cloned())
-                .collect()
+            task.deps.iter().filter_map(|d| map.get(d).cloned()).collect()
         });
         let root = reg.get("app").unwrap().clone();
 
@@ -259,10 +227,7 @@ mod tests {
         assert_eq!(category, "critical");
         assert_snapshot!(
             "composed",
-            format!(
-                "total={total} [{category}], visited: {}",
-                names.join(" → ")
-            )
+            format!("total={total} [{category}], visited: {}", names.join(" → "))
         );
     }
 }
