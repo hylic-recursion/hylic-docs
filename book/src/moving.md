@@ -12,6 +12,7 @@ each place that has to change.
 | `\|heap: &H\|` in finalize | `\|heap: H\|` |
 | `treeish_from(\|d: &Dir\| d.children.as_slice())` | `treeish_in(\|d: &Dir\| &d.children[..])`, with nodes of `&Dir` |
 | `cb: &mut dyn FnMut(&N)`, `cb(&n)` | `f: &mut dyn FnMut(N)`, `f(n)` |
+| `fold(…)` and `treeish(…)` as arguments of `hylo` | the same, or the plain closures |
 | `Fold<N, H, R>` as a field | `SharedFold<N, H, R>` |
 | `Treeish<N>` as a field | `SharedTreeish<N>` |
 | `fold.product(&other)` | `.zip(other)` |

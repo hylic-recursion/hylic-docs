@@ -1,7 +1,31 @@
 # ψ: the shape of a tree
 
-A coalgebra gives the children of a node, in order. These functions make one
-from a closure:
+A coalgebra gives the children of a node, in order. `ψ : N → [N]` is a
+function, so a function can be one. An algebra is the triple of its steps, so
+three functions in a row can be one too:
+
+```rust
+{{#include ../../../src/docs_examples.rs:functions}}
+```
+
+`hylo` takes ψ in any of these forms:
+
+| form | |
+|---|---|
+| `&N → [N]` | any node |
+| `N → [N]` | a node that is `Copy`, such as a number or a reference |
+| `(&N, &mut dyn FnMut(N))` | calls back with each child |
+| a `Coalgebra<N>` | the trait itself |
+
+`[N]` is anything that iterates.
+
+## Naming the form
+
+A constructor makes the same coalgebra and says which form it has. That is
+needed in two places. A closure over a tree in memory needs `treeish_in`,
+which tells the compiler that the children live as long as the tree. And a
+coalgebra that is kept, or passed to a function that wants a `Coalgebra`, has
+to be made first:
 
 ```rust
 {{#include ../../../src/docs_examples.rs:trees}}

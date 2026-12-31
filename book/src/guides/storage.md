@@ -17,6 +17,9 @@ same goes for an algebra:
 {{#include ../../../src/docs_examples.rs:storage}}
 ```
 
+The coalgebra says `as SharedTreeish<u64>` because `hylo` takes many forms of
+ψ, and so can't guess the type to convert to.
+
 `&T`, `Rc<T>` and `Box<T>` work as well. A call through a pointer cannot be
 inlined; put the pointer around the whole chain and it is one call per step,
 however many lifts are inside.

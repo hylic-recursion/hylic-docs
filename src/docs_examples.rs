@@ -18,6 +18,24 @@ fn dir(name: &str, size: u64, children: Vec<Dir>) -> Dir {
     }
 }
 
+// ANCHOR: functions
+impl Dir {
+    fn children(&self) -> &[Dir] {
+        &self.children
+    }
+}
+
+#[test]
+fn functions() {
+    let project = project();
+    let size = (|d: &&Dir| d.size, |sum: &mut u64, child| *sum += child, |sum| sum);
+    assert_eq!(hylo(Dir::children, size).run(&Fused, &project), 290);
+
+    let nodes = (|_: &u64| 1, |sum: &mut u64, child| *sum += child, |sum| sum);
+    assert_eq!(hylo(|n: u64| 0..n, nodes).run(&Fused, 3), 8);
+}
+// ANCHOR_END: functions
+
 fn project() -> Dir {
     dir(
         "project",
@@ -223,7 +241,7 @@ fn storage() {
 
     let report = Report {
         lines: hylo(
-            Arc::new(Halving),
+            Arc::new(Halving) as SharedTreeish<u64>,
             Arc::new(fold(|_: &u64| 1, |n: &mut usize, r: usize| *n += r, |n| n)),
         ),
     };

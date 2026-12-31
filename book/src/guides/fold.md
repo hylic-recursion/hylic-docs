@@ -1,6 +1,6 @@
 # φ: what a tree comes to
 
-`fold` makes an algebra from its three steps:
+An algebra has three steps:
 
 ```text
 init        &N → Heap
@@ -17,6 +17,13 @@ in a `Vec` and leave as one string:
 
 Children arrive in their order on every executor. `accumulate` may depend on
 it.
+
+The triple `(init, accumulate, finalize)` is the algebra. `fold` returns that
+triple, and gives the closures types to go by:
+
+```rust
+{{#include ../../../../hylic/src/algebra.rs:steps}}
+```
 
 ## In one step
 
