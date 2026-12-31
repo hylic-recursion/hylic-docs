@@ -36,8 +36,8 @@ fold is complete: the result is written to the `RootCell` and
 `fold_done` is signaled. Size: 8 bytes (one raw pointer).
 
 The `RootCell` lives on `run_fold`'s stack — no heap allocation.
-The raw pointer is safe because the scoped pool guarantees all
-workers complete before `run_fold` returns.
+The raw pointer is safe because `dispatch` waits for every worker to
+leave the fold before `run_fold` returns.
 
 ### `Cont::Direct`
 

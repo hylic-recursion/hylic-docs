@@ -105,18 +105,15 @@ digraph {
 In every interleaving, exactly one event transitions the state to
 `{done ≥ total, total > 0}`.
 
-## Why Relaxed ordering is correct
+## Why the tickets are AcqRel
 
-The ticket determines WHO finalizes, not data visibility. Slot data
-visibility is guaranteed by per-slot `filled.store(true, Release)` /
-`filled.load(Acquire)` pairs. The sweep reads slots only after
-confirming `filled == true`.
+`fetch_add` operations on one atomic word are totally ordered under any
+memory ordering, so even relaxed tickets pick exactly one finalizer.
 
-RMW linearization is ordering-independent: `fetch_add` operations on
-a single atomic word are totally ordered by the CPU's coherence
-protocol regardless of the memory ordering specified. Relaxed does
-not weaken atomicity — it only relaxes ordering with respect to OTHER
-memory locations.
+The finalizer also reads the slots, the overflow buffers and the heap,
+and other threads wrote those. With `AcqRel`, each ticket publishes what
+its thread wrote before it, and the last ticket acquires all of them. The
+finalizer takes the number of children from the ticket itself.
 
 ## The exactly-one-finalizer proof
 

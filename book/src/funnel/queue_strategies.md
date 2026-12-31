@@ -25,8 +25,8 @@ the strategy's acquisition policy.
 ## PerWorker: Chase-Lev deques + bitmask steal
 
 Each worker owns a Chase-Lev deque. Push is LIFO (local, no atomic).
-Steal uses an `AtomicU64` bitmask to find non-empty deques — one
-atomic load instead of scanning N deques.
+Steal uses a bitmask to find non-empty deques, one `AtomicU64` per 64
+deques.
 
 ```dot process
 digraph {
@@ -41,7 +41,7 @@ digraph {
     dc [label="deque[N]\ncaller", fillcolor="#ffffcc"];
   }
 
-  bitmask [label="work_available\nAtomicU64 bitmask\nbit i = deque[i] non-empty", fillcolor="#fff3cd"];
+  bitmask [label="work_available\nbitmask\nbit i = deque[i] non-empty", fillcolor="#fff3cd"];
 
   d0 -> bitmask [style=dashed, label="set bit"];
   d1 -> bitmask [style=dashed];

@@ -41,8 +41,8 @@ digraph {
 
   publish [label="Publish\njob_ptr.store(Release)\nwake.notify_all()", fillcolor="#fff3cd"];
   body [label="Body\nwalk_cps + help loop\n(caller is a worker)", fillcolor="#d4edda"];
-  seal [label="Seal\njob_ptr.store(null, Release)", fillcolor="#cce5ff"];
-  latch [label="Latch\nwhile in_job > 0: spin", fillcolor="#f8d7da"];
+  seal [label="Seal\njob_ptr.store(null, SeqCst)", fillcolor="#cce5ff"];
+  latch [label="Latch\nwhile in_job > 0: wait", fillcolor="#f8d7da"];
   ret [label="Return result\nstack safe to destroy", fillcolor="#d4edda"];
 
   publish -> body -> seal -> latch -> ret;
@@ -52,8 +52,8 @@ digraph {
 1. **Publish**: store the `Job` pointer, wake all threads
 2. **Body**: the caller participates in the fold (walk root, help loop)
 3. **Seal**: clear `job_ptr` — no new threads can enter
-4. **Latch**: spin until `in_job == 0` — all threads have left the
-   job-handling region
+4. **Latch**: wait until `in_job == 0` — all threads have left the
+   job-handling region. The wait has no limit
 5. **Return**: the `Job` and `FoldState` on the stack are safe to drop
 
 The body knows nothing about pool lifecycle — it's pure fold logic.
@@ -65,8 +65,7 @@ All synchronization is dispatch's responsibility.
 {{#include ../../../../hylic/src/exec/variant/funnel/pool.rs:pool_thread}}
 ```
 
-The critical ordering: `in_job` increment happens **before**
-`job_ptr` load. This closes the TOCTOU gap:
+Worker and caller each write one variable and then read the other's:
 
 ```dot process
 digraph {
@@ -75,8 +74,8 @@ digraph {
   edge [fontname="sans-serif", fontsize=8];
 
   wake [label="epoch wait\n(futex park)", fillcolor="#f5f5f5"];
-  inc [label="in_job++\n(Acquire)", fillcolor="#f8d7da"];
-  load [label="job_ptr.load\n(Acquire)", fillcolor="#fff3cd"];
+  inc [label="in_job++\n(SeqCst)", fillcolor="#f8d7da"];
+  load [label="job_ptr.load\n(SeqCst)", fillcolor="#fff3cd"];
   call [label="if !null:\n(job.call)(data, idx)", fillcolor="#d4edda"];
   dec [label="in_job--\n(Release)", fillcolor="#f8d7da"];
 
@@ -85,10 +84,11 @@ digraph {
 }
 ```
 
-Without this ordering, a thread could load `job_ptr` (valid), then
-the body returns and destroys the stack, then the thread dereferences
-the destroyed pointer → SIGSEGV. The `in_job` counter makes the
-thread visible to the latch before it touches the pointer.
+The caller clears `job_ptr` and reads `in_job`. The worker increments
+`in_job` and reads `job_ptr`. All four are `SeqCst`, so they have one
+order: either the worker sees the cleared pointer, or the caller sees the
+worker and waits. `Release` and `Acquire` allow both to miss each other,
+and the worker would then use a stack frame that is gone.
 
 ## run_fold
 

@@ -37,9 +37,9 @@ digraph {
 
 **Per-delivery flow**:
 1. Write result to slot, `filled.store(true, Release)`
-2. `state.fetch_add(1, Relaxed)` — take ticket
+2. `state.fetch_add(1, AcqRel)` — take ticket
 3. Try CAS gate: if won, sweep contiguous filled slots from cursor
-4. If this was the last event (ticket), spin until sweep completes
+4. If this was the last event (ticket), wait until the sweep completes
 
 **Advantage**: Results accumulate as they arrive — lower latency
 to completion when children finish in order.
@@ -69,17 +69,14 @@ digraph {
 ```
 
 **Per-delivery flow**:
-1. Write result to slot, `filled.store(true, Release)`
-2. `state.fetch_add(1, Relaxed)` — take ticket
-3. If last event: iterate all slots, `filled.load(Acquire)` each,
-   accumulate, finalize
+1. Write result to slot
+2. `state.fetch_add(1, AcqRel)` — take ticket
+3. If last event: iterate all slots, accumulate, finalize
 
 **Advantage**: Zero CAS contention per delivery. Each delivery is
 ~11ns (store + fetch_add only).
 
-**Cost**: The finalizer must spin-wait on any slot whose `filled`
-hasn't been published yet (rare — `Release`/`Acquire` propagates
-quickly). Cold-cache sweep if slots were written by other cores.
+**Cost**: Cold-cache sweep if slots were written by other cores.
 
 ## When to use which
 
