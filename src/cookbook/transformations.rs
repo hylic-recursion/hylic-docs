@@ -6,11 +6,10 @@
 
 #[cfg(test)]
 mod tests {
-    use hylic::prelude::memoize_treeish_by;
     use hylic::prelude::*;
     use insta::assert_snapshot;
     use std::collections::HashMap;
-    use std::sync::{Arc, Mutex};
+    use std::sync::Mutex;
 
     // ── Domain ──────────────────────────────────────────────
 
@@ -48,64 +47,66 @@ mod tests {
 
     // ── Shared setup ────────────────────────────────────────
 
-    fn setup() -> (Treeish<Task>, Task) {
-        let reg = Registry::new(&[
+    fn tasks() -> Registry {
+        Registry::new(&[
             ("app", 50, &["compile", "link"]),
             ("compile", 200, &["parse", "typecheck"]),
             ("parse", 100, &[]),
             ("typecheck", 300, &[]),
             ("link", 150, &[]),
-        ]);
-        let map = reg.0.clone();
-        let g: Treeish<Task> =
-            treeish(move |task: &Task| task.deps.iter().filter_map(|d| map.get(d).cloned()).collect());
-        let root = reg.get("app").unwrap().clone();
-        (g, root)
+        ])
     }
 
-    fn base_fold() -> Fold<Task, u64, u64> {
-        fold(
-            |t: &Task| t.cost_ms,
-            |heap: &mut u64, child: &u64| *heap += child,
-            |h: &u64| *h,
-        )
+    impl Registry {
+        fn deps<'r>(&'r self, task: &&'r Task) -> Vec<&'r Task> {
+            task.deps.iter().filter_map(|d| self.get(d)).collect()
+        }
+
+        /// The cost of a task with all it depends on.
+        fn cost(&self) -> Hylo<&Task, impl Coalgebra<&Task>, impl Algebra<&Task, Heap = u64, Out = u64>> {
+            hylo(
+                treeish(|task: &&Task| self.deps(task)),
+                fold(
+                    |t: &&Task| t.cost_ms,
+                    |heap: &mut u64, child: u64| *heap += child,
+                    |heap| heap,
+                ),
+            )
+        }
+
+        fn app(&self) -> &Task {
+            self.get("app").unwrap()
+        }
     }
 
     // ── Fold phase wrappers ─────────────────────────────────
     //
-    // Each is a standalone closure matching the wrap contract:
-    //   wrap_init:       Fn(&N, &dyn Fn(&N) -> H) -> H
-    //   wrap_accumulate: Fn(&mut H, &R, &dyn Fn(&mut H, &R))
-    //   wrap_finalize:   Fn(&H, &dyn Fn(&H) -> R) -> R
+    //   wrap_init:       (&N, &dyn Fn(&N) -> H) -> H
+    //   wrap_accumulate: (&mut H, R, &dyn Fn(&mut H, R))
+    //   wrap_finalize:   (H, &dyn Fn(H) -> R) -> R
 
-    /// Hooks into init: called once per node, before children.
-    /// Logs the task name, then delegates to the original init.
-    fn visit_logger(sink: Arc<Mutex<Vec<String>>>) -> impl Fn(&Task, &dyn Fn(&Task) -> u64) -> u64 {
-        move |task: &Task, orig: &dyn Fn(&Task) -> u64| {
+    /// Logs each task before its dependencies.
+    fn visit_logger<'r>(sink: &Mutex<Vec<String>>) -> impl Fn(&&'r Task, &dyn Fn(&&'r Task) -> u64) -> u64 {
+        move |task: &&'r Task, init: &dyn Fn(&&'r Task) -> u64| {
             sink.lock().unwrap().push(task.name.clone());
-            orig(task)
+            init(task)
         }
     }
 
-    /// Hooks into accumulate: conditionally skips small children.
-    /// By not calling orig, the child result is never folded in.
-    #[expect(clippy::type_complexity, reason = "the hook's full shape is what the example shows")]
-    fn skip_small_children(threshold: u64) -> impl Fn(&mut u64, &u64, &dyn Fn(&mut u64, &u64)) {
-        move |heap: &mut u64, child: &u64, orig: &dyn Fn(&mut u64, &u64)| {
-            if *child >= threshold {
-                orig(heap, child);
+    /// Leaves out what comes to less than `threshold`.
+    fn skip_small_children(threshold: u64) -> impl Fn(&mut u64, u64, &dyn Fn(&mut u64, u64)) {
+        move |heap: &mut u64, child: u64, accumulate: &dyn Fn(&mut u64, u64)| {
+            if child >= threshold {
+                accumulate(heap, child);
             }
         }
     }
 
-    /// Hooks into finalize: clamps the result.
-    fn clamp_at(max: u64) -> impl Fn(&u64, &dyn Fn(&u64) -> u64) -> u64 {
-        move |heap: &u64, orig: &dyn Fn(&u64) -> u64| orig(heap).min(max)
+    fn clamp_at(max: u64) -> impl Fn(u64, &dyn Fn(u64) -> u64) -> u64 {
+        move |heap: u64, finalize: &dyn Fn(u64) -> u64| finalize(heap).min(max)
     }
 
-    /// zipmap contract: a plain Fn(&R) -> Extra. No wrapping needed —
-    /// the function itself IS the feature. zipmap calls it per node,
-    /// pairing the original result with the derived value: R → (R, Extra).
+    /// For `zipmap`: R → (R, X)
     fn classify(total: &u64) -> &'static str {
         match *total {
             t if t >= 500 => "critical",
@@ -114,37 +115,24 @@ mod tests {
         }
     }
 
-    // ── Graph transformations ───────────────────────────────
-
-    fn only_costly_deps(g: &Treeish<Task>, min_cost: u64) -> Treeish<Task> {
-        let inner = g.clone();
-        treeish(move |task: &Task| {
-            inner
-                .at(task)
-                .filter(|child: &Task| child.cost_ms >= min_cost)
-                .collect_vec()
-        })
-    }
-
     // ── Tests ───────────────────────────────────────────────
 
     #[test]
     fn test_visit_logger() {
-        let (graph, root) = setup();
-        let visited = Arc::new(Mutex::new(Vec::new()));
-        let fold = base_fold().wrap_init(visit_logger(visited.clone()));
-
-        let total = FUSED.run(&fold, &graph, &root);
-        let names: Vec<String> = visited.lock().unwrap().clone();
+        let (tasks, visited) = (tasks(), Mutex::default());
+        let total = tasks.cost().wrap_init(visit_logger(&visited)).run(&Fused, tasks.app());
+        let names = visited.into_inner().unwrap();
         assert_eq!(total, 800);
         assert_snapshot!("visit_logger", format!("total={total}, visited: {}", names.join(" → ")));
     }
 
     #[test]
     fn test_skip_small_children() {
-        let (graph, root) = setup();
-        let fold = base_fold().wrap_accumulate(skip_small_children(200));
-        let total = FUSED.run(&fold, &graph, &root);
+        let tasks = tasks();
+        let total = tasks
+            .cost()
+            .wrap_accumulate(skip_small_children(200))
+            .run(&Fused, tasks.app());
         // app(50) + compile(200+typecheck 300) = 550; parse(100) and link(150) skipped
         assert_eq!(total, 550);
         assert_snapshot!("skip_small", format!("total={total} (small children skipped)"));
@@ -152,9 +140,8 @@ mod tests {
 
     #[test]
     fn test_clamp_at() {
-        let (graph, root) = setup();
-        let fold = base_fold().wrap_finalize(clamp_at(500));
-        let total = FUSED.run(&fold, &graph, &root);
+        let tasks = tasks();
+        let total = tasks.cost().wrap_finalize(clamp_at(500)).run(&Fused, tasks.app());
         // compile=min(600,500)=500, link=150, app=min(50+500+150,500)=500
         assert_eq!(total, 500);
         assert_snapshot!("clamp_at", format!("total={total} (clamped at 500)"));
@@ -162,8 +149,8 @@ mod tests {
 
     #[test]
     fn test_classify() {
-        let (graph, root) = setup();
-        let (total, category) = FUSED.run(&base_fold().zipmap(classify), &graph, &root);
+        let tasks = tasks();
+        let (total, category) = tasks.cost().zipmap(classify).run(&Fused, tasks.app());
         assert_eq!(total, 800);
         assert_eq!(category, "critical");
         assert_snapshot!("classify", format!("total={total}, category={category}"));
@@ -171,9 +158,8 @@ mod tests {
 
     #[test]
     fn test_only_costly_deps() {
-        let (graph, root) = setup();
-        let filtered = only_costly_deps(&graph, 150);
-        let total = FUSED.run(&base_fold(), &filtered, &root);
+        let tasks = tasks();
+        let total = tasks.cost().filter(|t| t.cost_ms >= 150).run(&Fused, tasks.app());
         // parse(100) pruned: app(50)+compile(200)+typecheck(300)+link(150) = 700
         assert_eq!(total, 700);
         assert_snapshot!("only_costly", format!("total={total} (deps with cost < 150 pruned)"));
@@ -181,28 +167,24 @@ mod tests {
 
     #[test]
     fn test_memoize_diamond() {
-        let reg = Registry::new(&[
+        let tasks = Registry::new(&[
             ("app", 10, &["compile", "link"]),
             ("compile", 50, &["stdlib"]),
             ("link", 30, &["stdlib"]),
             ("stdlib", 200, &[]),
         ]);
-        let visit_count = Arc::new(Mutex::new(0u32));
-        let vc = visit_count.clone();
-        let map = reg.0.clone();
-        let graph = treeish(move |task: &Task| {
-            *vc.lock().unwrap() += 1;
-            task.deps.iter().filter_map(|d| map.get(d).cloned()).collect()
-        });
-        let root = reg.get("app").unwrap().clone();
+        let visits = Mutex::new(0);
+        let counted = || {
+            tasks.cost().wrap_visit(|task, f, visit| {
+                *visits.lock().unwrap() += 1;
+                visit(task, f)
+            })
+        };
 
-        let total = FUSED.run(&base_fold(), &graph, &root);
-        let raw_visits = *visit_count.lock().unwrap();
-
-        *visit_count.lock().unwrap() = 0;
-        let cached = memoize_treeish_by(&graph, |t: &Task| t.name.clone());
-        let total_memo = FUSED.run(&base_fold(), &cached, &root);
-        let memo_visits = *visit_count.lock().unwrap();
+        let total = counted().run(&Fused, tasks.app());
+        let raw_visits = std::mem::take(&mut *visits.lock().unwrap());
+        let total_memo = counted().memoize_by(|t| t.name.clone()).run(&Fused, tasks.app());
+        let memo_visits = *visits.lock().unwrap();
 
         assert_eq!((total, raw_visits), (490, 5));
         assert_eq!((total_memo, memo_visits), (490, 4));
@@ -214,15 +196,14 @@ mod tests {
 
     #[test]
     fn test_composed_pipeline() {
-        let (graph, root) = setup();
-        let visited = Arc::new(Mutex::new(Vec::new()));
-        let pipeline = base_fold()
-            .wrap_init(visit_logger(visited.clone()))
+        let (tasks, visited) = (tasks(), Mutex::default());
+        let (total, category) = tasks
+            .cost()
+            .wrap_init(visit_logger(&visited))
             .wrap_finalize(clamp_at(500))
-            .zipmap(classify);
-
-        let (total, category) = FUSED.run(&pipeline, &graph, &root);
-        let names: Vec<String> = visited.lock().unwrap().clone();
+            .zipmap(classify)
+            .run(&Fused, tasks.app());
+        let names = visited.into_inner().unwrap();
         assert_eq!(total, 500);
         assert_eq!(category, "critical");
         assert_snapshot!(

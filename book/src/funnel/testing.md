@@ -4,6 +4,10 @@ The funnel test suite covers three dimensions: correctness, stress,
 and the hylomorphism property. All tests run for both queue strategies
 (PerWorker and Shared) via policy-generic test helpers.
 
+The laws of the [lifts](../concepts/lifts.md#their-laws) are tests as well.
+They run each pair on `Fused` and on the funnel with 0, 1 and 4 workers, with
+an `accumulate` that tells every order of children apart.
+
 ## Correctness
 
 Verify that funnel produces the same result as the sequential `Fused`
@@ -31,6 +35,12 @@ High iteration counts to catch timing-sensitive races:
 These tests exercise the `dispatch` → `in_job` latch protocol
 under the exact conditions that previously triggered SIGSEGV
 (high-iteration noop folds with rapid pool reuse).
+
+## Panics and memory
+
+A fold panics at one node after another, and every value it had made must be
+dropped each time. Miri checks this test, the laws and the queues for data
+races and invalid memory, under many schedules.
 
 ## Interleaving proof
 

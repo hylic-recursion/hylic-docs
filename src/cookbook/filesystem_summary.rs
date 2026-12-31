@@ -6,7 +6,6 @@ mod tests {
     use insta::assert_snapshot;
 
     /// A filesystem entry: either a file (leaf) or a directory (branch).
-    #[derive(Clone)]
     #[allow(dead_code)]
     enum FsEntry {
         File { name: String, size: u64 },
@@ -54,18 +53,14 @@ mod tests {
             ],
         );
 
-        // Files are implicit leaves; only directories produce children.
-        let graph: Treeish<FsEntry> = treeish_visit(|entry: &FsEntry, cb: &mut dyn FnMut(&FsEntry)| {
-            if let FsEntry::Dir { children, .. } = entry {
-                for child in children {
-                    cb(child);
-                }
-            }
+        // Only a directory has children.
+        let graph = treeish_in(|entry: &FsEntry| match entry {
+            FsEntry::Dir { children, .. } => &children[..],
+            FsEntry::File { .. } => &[],
         });
 
-        // Structured heap — multiple metrics tracked in one pass. H = R = Summary.
-        let summarize: Fold<FsEntry, Summary, Summary> = fold(
-            |entry: &FsEntry| match entry {
+        let summarize = fold(
+            |entry: &&FsEntry| match entry {
                 FsEntry::File { size, .. } => Summary {
                     total_size: *size,
                     file_count: 1,
@@ -77,15 +72,15 @@ mod tests {
                     dir_count: 1,
                 },
             },
-            |heap: &mut Summary, child: &Summary| {
+            |heap: &mut Summary, child: Summary| {
                 heap.total_size += child.total_size;
                 heap.file_count += child.file_count;
                 heap.dir_count += child.dir_count;
             },
-            |h: &Summary| h.clone(),
+            |heap| heap,
         );
 
-        let result: Summary = FUSED.run(&summarize, &graph, &tree);
+        let result = hylo(graph, summarize).run(&Fused, &tree);
         assert_eq!(
             result,
             Summary {

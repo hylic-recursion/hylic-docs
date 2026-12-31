@@ -14,16 +14,14 @@ implementations (Chase-Lev deques, streaming sweep, etc.), see the
 ## Specs as data
 
 Every Spec in hylic is `Copy` — a small value type that fully
-describes configuration. This follows from the
-[defunctionalization principle](exec_pattern.md): Specs are data,
+describes configuration. Specs are data,
 not behavior. Combining Specs via axis transformations produces new
 Specs. Attaching a resource to a Spec produces a Session. Running
 a Spec creates the resource internally.
 
 The policy sub-specs (`PerWorkerSpec`, `OnFinalizeSpec`, `EveryKSpec`,
 etc.) are all `Copy + Default + Send + Sync`. Most are ZSTs. The
-funnel `Spec<P>` composes them and is itself Copy (~40 bytes of
-usizes and ZSTs).
+funnel `Spec<P>` composes them and is itself Copy.
 
 ## The Spec → Store → Handle pattern
 
@@ -57,8 +55,6 @@ Three associated types capture the lifecycle:
 3. **Handle** — per-worker view that borrows from the Store. Has
    the actual push/pop/steal methods.
 
-All three use GATs to carry the task's generic parameters without
-boxing.
 
 ## Concrete example: WorkStealing
 
@@ -70,7 +66,7 @@ Two implementations:
 
 | | PerWorker | Shared |
 |---|---|---|
-| **Spec** | `PerWorkerSpec { deque_capacity }` (Copy) | `SharedSpec` (ZST, Copy) |
+| **Spec** | `PerWorkerSpec` (ZST, Copy) | `SharedSpec` (ZST, Copy) |
 | **Store** | `Vec<WorkerDeque>` + bitmask | `StealQueue` |
 | **Handle** | refs to own deque + all deques + bitmask | ref to queue |
 
@@ -123,7 +119,7 @@ digraph {
   edge [fontname="sans-serif", fontsize=8];
 
   user [label="Spec<WideLight>\n= Spec<Policy<Shared,\n  OnArrival, EveryPush>>", fillcolor="#fff3cd"];
-  run [label=".run()\nroutes through\nwith_session", fillcolor="#f5f5f5"];
+  run [label=".run()\non a pool", fillcolor="#f5f5f5"];
   store [label="P::Queue::create_store()\n= SharedStore", fillcolor="#cce5ff"];
   handle [label="P::Queue::handle()\n= SharedHandle", fillcolor="#cce5ff"];
   push [label="handle.push(task)\n= SharedHandle::push\n(direct call)", fillcolor="#d4edda"];

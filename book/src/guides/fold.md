@@ -1,150 +1,48 @@
-# Fold: shaping the computation
+# φ: what a tree comes to
 
-A `Fold<N, H, R>` is defined by three phases: `init`,
-`accumulate`, and `finalize`. Each phase is a closure stored in
-the boxing strategy of the [domain](../concepts/domains.md) in
-use — `Arc` for Shared, `Rc` for Local, `Box` for Owned. Each
-phase may be transformed independently.
+`fold` makes an algebra from its three steps:
 
-## Named-closures-first pattern
+```text
+init        &N → Heap
+accumulate  &mut Heap × Out → ()        for each child, in order
+finalize    Heap → Out
+```
 
-Closures should be extracted and named before being passed to the
-constructor:
+The heap and the result may be of different types. Here lines are collected
+in a `Vec` and leave as one string:
 
 ```rust
-{{#include ../../../src/docs_examples.rs:named_closures_pattern}}
+{{#include ../../../src/docs_examples.rs:heap_differs}}
 ```
 
-This form allows closures to be reused across domains and read
-without nesting.
+Children arrive in their order on every executor. `accumulate` may depend on
+it.
 
-## Phase transformations
+## In one step
 
-Wrap individual phases without changing the fold's types:
-
-```dot process
-digraph {
-    rankdir=LR;
-    node [shape=box, style="rounded,filled", fillcolor="#f5f5f5", fontname="monospace", fontsize=11];
-    edge [fontname="sans-serif", fontsize=10];
-
-    orig [label="Fold<N, H, R>"];
-    init [label="wrap_init(f)\nintercept init"];
-    acc [label="wrap_accumulate(f)\nintercept acc"];
-    fin [label="wrap_finalize(f)\nintercept fin"];
-
-    orig -> init;
-    orig -> acc;
-    orig -> fin;
-}
-```
-
-### wrap_init — adding side effects at initialisation
-
-<!-- -->
+Where a node needs all its results at once, `vec_fold` collects them:
 
 ```rust
-{{#include ../../../src/docs_examples.rs:fold_wrap_init}}
+{{#include ../../../src/docs_examples.rs:vec_fold}}
 ```
 
-The wrapper receives the node and the original `init` as a
-callable reference. The closure may invoke it, modify its result,
-add side effects, or bypass it entirely. The mechanism is
-available in all three domains.
+[Expression evaluation](../cookbook/expression_eval.md) uses it to treat each
+operator in its own way.
 
-## Result-type transformations
+## Changing the computation
 
-Change what the fold produces:
+| lift | result |
+|---|---|
+| `zip(other)` | both, in one pass |
+| `zipmap(f)` | the result, and what `f` makes of it |
+| `iso(to, from)` | the result in another form |
+| `wrap_init(w)`, `wrap_accumulate(w)`, `wrap_finalize(w)` | what `w` makes of it; it may call the original step |
+| `explain()`, `describe(emit)` | see [Explaining a result](../cookbook/explainer.md) |
 
-```dot process
-digraph {
-    rankdir=LR;
-    node [shape=box, style="rounded,filled", fillcolor="#f5f5f5", fontname="monospace", fontsize=11];
-    edge [fontname="sans-serif", fontsize=10];
+`iso` asks for both directions because a result goes up as well as in: the
+parent's `accumulate` still takes the original type.
 
-    F1 [label="Fold<N, H, R>"];
-    F2 [label="Fold<N, H, R2>\nmap(fwd, back)"];
-    F3 [label="Fold<N, H, (R, Extra)>\nzipmap(f)"];
+## Ready-made
 
-    F1 -> F2 [label="change R"];
-    F1 -> F3 [label="augment R"];
-}
-```
-
-### zipmap — augmenting the result
-
-<!-- -->
-
-```rust
-{{#include ../../../src/docs_examples.rs:fold_zipmap}}
-```
-
-`zipmap` is the most common transformation: additional computed
-data is attached to the result without altering the fold's core
-logic.
-
-## Node-type transformations
-
-### contramap — changing the input type
-
-<!-- -->
-
-```rust
-{{#include ../../../src/docs_examples.rs:fold_contramap}}
-```
-
-Only `init` consumes the node directly. `contramap` wraps `init`
-to transform the input; `accumulate` and `finalize` are left
-unchanged. See also
-[Transforms and variance](../concepts/transforms.md#three-transforms-three-shapes)
-for the variance story that dictates the argument shape.
-
-## Composition
-
-### product — two folds, one traversal
-
-<!-- -->
-
-```rust
-{{#include ../../../src/docs_examples.rs:fold_product}}
-```
-
-The categorical product: each fold maintains its own heap,
-observes its own child results, and produces its own output. One
-traversal yields two results; no node is visited twice.
-
-## Domain parity
-
-All three domains support the same transformation surface:
-
-| Method | Shared | Local | Owned | Effect |
-|--------|--------|-------|-------|--------|
-| `wrap_init` | `&self` | `&self` | `self` | intercept init phase |
-| `wrap_accumulate` | `&self` | `&self` | `self` | intercept accumulate phase |
-| `wrap_finalize` | `&self` | `&self` | `self` | intercept finalize phase |
-| `map` | `&self` | `&self` | `self` | change result type R → R2 |
-| `zipmap` | `&self` | `&self` | `self` | augment result (R, Extra) |
-| `contramap` | `&self` | `&self` | `self` | change node type N → N2 |
-| `product` | `&self` | `&self` | `self` | two folds, one traversal |
-
-`Shared` and `Local` borrow `&self`, so the original fold is
-preserved; `Owned` consumes `self`, moving the original into the
-result. All three delegate to the same domain-independent
-combinator functions in `fold/combinators.rs`; auto-trait
-propagation ensures that `Send + Sync` flows correctly for
-`Shared`.
-
-All domains also expose `.init()`, `.accumulate()`, and
-`.finalize()` as direct methods, in addition to the `FoldOps`
-trait implementation.
-
-See [The three domains](../concepts/domains.md) for guidance on
-when to select which domain.
-
-## Working example
-
-<!-- -->
-
-```rust
-{{#include ../../../src/cookbook/transformations.rs}}
-```
+`count`, `depth` and `vec_fold` are in the prelude, as is `TreeFormatCfg`,
+which writes a tree as text.

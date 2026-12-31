@@ -32,11 +32,6 @@ jobs:
         with:
           repository: hylic-recursion/hylic
           path: hylic
-      - name: Checkout hylic-pipeline
-        uses: actions/checkout@v4
-        with:
-          repository: hylic-recursion/hylic-pipeline
-          path: hylic-pipeline
       - name: Checkout hylic-benchmark
         uses: actions/checkout@v4
         with:

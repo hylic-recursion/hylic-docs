@@ -1,0 +1,1 @@
+On the 8 workloads of the module simulation, the default funnel is faster than handrolled rayon on 3, even with it on 2 and slower on 3.

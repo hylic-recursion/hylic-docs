@@ -1,6 +1,6 @@
 # Configuration inheritance
 
-Overlay configuration scopes bottom-up. `or_insert` in accumulate
+Overlay configuration scopes bottom-up. `or_insert` in `accumulate`
 gives parent-wins semantics — init runs before accumulate, so the
 parent's values are already in the map.
 

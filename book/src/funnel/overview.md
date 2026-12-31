@@ -15,13 +15,11 @@ the fold consumes it bottom-up. When fused, the two interleave:
 each node is produced, its children recursively processed, and their
 results accumulated — without materializing the tree.
 
-In hylic terms: a `Treeish<N>` (the coalgebra) exposes
-`visit(&node, |child| ...)` and a `Fold<N, H, R>` (the algebra,
-[factored as init/accumulate/finalize](../design/milewski.md))
-provides the per-node bracket. The executor calls `visit` to
-discover children, recursively processes each, accumulates their `R`
-results into the parent's `H` heap, and finalizes. The intermediate
-tree is never materialized as a data structure.
+In hylic terms, a `Coalgebra<N>` hands over the children of a node and an
+`Algebra<N>` takes in their results
+([in three steps](../design/theory.md#the-algebra-in-three-steps)). The
+executor visits a node, processes each child, accumulates its `Out` into the
+parent's `Heap`, and finalizes.
 
 The funnel parallelizes this: children beyond the first are pushed
 to a work-stealing queue. Worker threads steal and process subtrees
@@ -79,10 +77,8 @@ while adding parallelism through CPS (continuation-passing style)
 and work-stealing queues. The fold/graph are unchanged between the
 two — only the executor differs.
 
-Both use the same [`Exec<D, S>`](../executor-design/exec_pattern.md)
-type-level pattern. Funnel's policy system is an instance of the
-generic [Spec → Store → Handle](../executor-design/policy_traits.md)
-pattern for zero-cost executor configuration.
+Funnel's policy system is an instance of the
+[Spec → Store → Handle](../executor-design/policy_traits.md) pattern.
 
 ## Module map
 
@@ -129,7 +125,9 @@ digraph {
 
   subgraph cluster_infra {
     label="infra/"; style=dashed; fillcolor="#fff0f0"; color="#888888";
+    seg [label="segments.rs\nSegments<S>", fillcolor="#f8d7da"];
     slab [label="segmented_slab.rs\nSegmentedSlab<T>", fillcolor="#f8d7da"];
+    seg -> slab [style=dotted, dir=back];
     arena [label="arena.rs\nArena<T>\n(wraps slab)", fillcolor="#f8d7da"];
     cont_arena [label="cont_arena.rs\nContArena<T>\n(wraps slab)", fillcolor="#f8d7da"];
     deque [label="deque.rs\nWorkerDeque<T>", fillcolor="#f8d7da"];
@@ -213,9 +211,9 @@ benchmark-informed recommendations.
 | [Continuations](continuations.md) | `FunnelTask`, `Cont`, `ChainNode`, `RootCell` — the CPS data types |
 | [Cascade](cascade.md) | `fire_cont`: the trampolined upward pass |
 | [Ticket system](ticket_system.md) | One countdown for exactly-one-finalizer detection |
-| [Pool and dispatch](pool_dispatch.md) | Thread pool, `Job` struct, the `dispatch()` CPS lifecycle |
+| [Pool and dispatch](pool_dispatch.md) | Thread pool, `Job`, the `dispatch()` lifecycle |
 | [Queue strategies](queue_strategies.md) | PerWorker (Chase-Lev + bitmask) vs Shared (StealQueue) |
 | [Accumulation](accumulation.md) | OnArrival (streaming sweep) vs OnFinalize (bulk) |
-| [Policies](policies.md) | `FunnelPolicy` GAT, three axes, named presets, decision guide |
+| [Policies](policies.md) | Three axes, named presets, decision guide |
 | [Infrastructure](infrastructure.md) | Arena, ContArena, WorkerDeque, EventCount |
 | [Testing](testing.md) | Correctness, stress, interleaving proof |

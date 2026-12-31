@@ -1,8 +1,7 @@
 # Expression evaluation
 
-Evaluate an AST bottom-up. `vec_fold` gives finalize access to
-the node and all child results — needed when different node types
-combine children differently.
+Evaluate an AST bottom-up. Each operator combines its results in
+its own way, so `vec_fold` collects them first.
 
 ```rust
 {{#include ../../../src/cookbook/expression_eval.rs}}

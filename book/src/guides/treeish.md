@@ -1,95 +1,54 @@
-# Graph: controlling traversal
+# ψ: the shape of a tree
 
-The graph — `Treeish<N>`, or the more general `Edgy<N, E>` — is a
-function from a node to its children, and determines what is
-visited during the fold. The node type `N` may be any type: a
-struct, an integer index, a string key, a database identifier.
-The structure of the tree resides in the function, not in the
-data.
-
-## Constructors
-
-Three means of creating a `Treeish<N>`:
+A coalgebra gives the children of a node, in order. These functions make one
+from a closure:
 
 ```rust
-{{#include ../../../src/docs_examples.rs:treeish_constructors}}
+{{#include ../../../src/docs_examples.rs:trees}}
 ```
 
-`treeish_visit` is the most general form; its callback receives
-each child without the allocation of a `Vec`. `treeish` wraps a
-`Vec`-returning function for convenience, and `treeish_from`
-extracts a slice reference from a field.
+| | the closure returns | a node is |
+|---|---|---|
+| `treeish_in` | a slice of the parent | a reference, `&T` |
+| `treeish` | anything that iterates | a value |
+| `treeish_visit` | nothing, it calls back | either |
 
-For non-nested data — adjacency lists, maps, external lookups —
-`treeish_visit` is the appropriate constructor:
+A type of your own can be one too:
+
+```rust
+{{#include ../../../src/docs_examples.rs:struct_coalgebra}}
+```
+
+## Trees in memory
+
+A tree in memory has references as its nodes. A closure over them has two:
+`|d: &&Dir|` borrows a node that is itself a `&Dir`.
+
+A function that returns such a closure has to say how long the tree lives,
+once for all its places:
 
 ```rust,ignore
-// Adjacency list: nodes are indices
-let adj: Vec<Vec<usize>> = vec![vec![1, 2], vec![3], vec![], vec![]];
-let graph = treeish_visit(move |n: &usize, cb: &mut dyn FnMut(&usize)| {
-    for &c in &adj[*n] { cb(&c); }
-});
-
-// HashMap-backed graph: nodes are string keys
-let edges: HashMap<String, Vec<String>> = /* ... */;
-let graph = treeish_visit(move |n: &String, cb: &mut dyn FnMut(&String)| {
-    if let Some(children) = edges.get(n) {
-        for c in children { cb(c); }
-    }
-});
+fn logged<'t>(log: &Mutex<Vec<String>>) -> impl Fn(&&'t Dir, &dyn Fn(&&'t Dir) -> u64) -> u64
 ```
 
-For a runnable adjacency-list example, see
-[`intro_flat_example`](../intro.md#a-first-example).
+With `&&Dir` alone it compiles, and the methods of the pair that receives it
+are then reported as missing.
 
-## Edge transformations
+## Changing the shape
 
-The `Edgy<N, E>` type generalises `Treeish<N>` by allowing edges
-and nodes to be different types. Combinators transform the edge
-type or the node type:
+| lift | children |
+|---|---|
+| `filter(keep)` | those that `keep` accepts |
+| `wrap_visit(w)` | what `w` hands over; it may ask the original |
+| `memoize_by(key)` | found once for each key |
+| `map_n(to, from)` | the same, as another type |
+| `with_path()` | the same, each with the way to it from the root |
 
-```dot process
-digraph {
-    rankdir=LR;
-    node [shape=box, style="rounded,filled", fillcolor="#f5f5f5", fontname="monospace", fontsize=11];
-    edge [fontname="sans-serif", fontsize=10];
+`memoize_by` keeps the children of a node, for a graph in which many ways
+lead to the same one. The results are still computed for each way.
+[Transformations](../cookbook/transformations.md) shows the difference in
+visits.
 
-    E1 [label="Edgy<N, E>"];
-    E2 [label="Edgy<N, E2>\nmap(f)"];
-    E3 [label="Edgy<N2, E>\ncontramap(f)"];
-    E4 [label="Edgy<N, E>\nfilter(pred)"];
-
-    E1 -> E2 [label="transform edges"];
-    E1 -> E3 [label="change node type"];
-    E1 -> E4 [label="prune edges"];
-}
-```
-
-### filter — pruning children
-
-<!-- -->
-
-```rust
-{{#include ../../../src/docs_examples.rs:graph_filter}}
-```
-
-The fold sees fewer children without any awareness that pruning
-has occurred.
-
-## Caching: memoize_treeish
-
-For DAGs in which the same node is reachable from multiple
-parents, `memoize_treeish` caches the child enumeration:
-
-```rust
-{{#include ../../../src/docs_examples.rs:memoize_example}}
-```
-
-The first visit to a key computes and caches its children;
-subsequent visits return the cached result.
-
-## Visit combinator
-
-`Edgy::at(node)` returns a `Visit<T, F>` — a push-based iterator
-exposing `map`, `filter`, `fold`, `count`, and `collect_vec`. All
-combinators are callback-based internally.
+A graph with a cycle is an endless tree. [Cycle
+detection](../cookbook/cycle_detection.md) puts the way so far into the node
+and stops where it repeats.

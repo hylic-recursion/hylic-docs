@@ -56,25 +56,25 @@ mod tests {
             ],
         );
 
-        let graph: Treeish<ConfigScope> = treeish_from(|scope: &ConfigScope| scope.children.as_slice());
+        let graph = treeish_in(|scope: &ConfigScope| &scope.children[..]);
 
         // init seeds the heap with the scope's own overrides; init runs
         // before accumulate, so parent values win — child entries only
         // fill in keys the parent hasn't set.
-        let resolve: Fold<ConfigScope, ResolvedConfig, ResolvedConfig> = fold(
-            |scope: &ConfigScope| ResolvedConfig {
+        let resolve = fold(
+            |scope: &&ConfigScope| ResolvedConfig {
                 scope: scope.name.clone(),
                 merged: scope.overrides.clone(),
             },
-            |heap: &mut ResolvedConfig, child: &ResolvedConfig| {
-                for (k, v) in &child.merged {
-                    heap.merged.entry(k.clone()).or_insert_with(|| v.clone());
+            |heap: &mut ResolvedConfig, child: ResolvedConfig| {
+                for (k, v) in child.merged {
+                    heap.merged.entry(k).or_insert(v);
                 }
             },
-            |h: &ResolvedConfig| h.clone(),
+            |heap| heap,
         );
 
-        let result: ResolvedConfig = FUSED.run(&resolve, &graph, &root);
+        let result = hylo(graph, resolve).run(&Fused, &root);
 
         // Global scope sees all keys from all descendants,
         // but its own values win for "color", "font_size", "theme".

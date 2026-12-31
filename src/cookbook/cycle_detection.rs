@@ -10,7 +10,6 @@ mod tests {
 
     /// A dependency graph defined as adjacency lists.
     /// Nodes are string IDs, edges are dependencies.
-    #[derive(Clone)]
     struct DepGraph {
         edges: HashMap<String, Vec<String>>,
     }
@@ -28,7 +27,6 @@ mod tests {
 
     /// A node in the traversal: carries the current ID and
     /// the set of ancestors on this path (for cycle detection).
-    #[derive(Clone)]
     struct DepNode {
         id: String,
         ancestors: HashSet<String>,
@@ -73,7 +71,7 @@ mod tests {
         // Cycle state lives in the node type — DepNode carries its ancestor
         // set. When a node sees itself in that set, the treeish stops by
         // returning no children.
-        let graph: Treeish<DepNode> = treeish(move |node: &DepNode| {
+        let graph = treeish(move |node: &DepNode| {
             if node.is_cycle() {
                 return vec![];
             }
@@ -84,19 +82,19 @@ mod tests {
                 .unwrap_or_default()
         });
 
-        let detect: Fold<DepNode, CycleResult, CycleResult> = fold(
+        let detect = fold(
             |node: &DepNode| CycleResult {
                 cycles: if node.is_cycle() { vec![node.id.clone()] } else { vec![] },
                 visited: 1,
             },
-            |heap: &mut CycleResult, child: &CycleResult| {
-                heap.cycles.extend(child.cycles.iter().cloned());
+            |heap: &mut CycleResult, child: CycleResult| {
+                heap.cycles.extend(child.cycles);
                 heap.visited += child.visited;
             },
-            |h: &CycleResult| h.clone(),
+            |heap| heap,
         );
 
-        let result: CycleResult = FUSED.run(&detect, &graph, &DepNode::root("A"));
+        let result = hylo(graph, detect).run(&Fused, DepNode::root("A"));
 
         assert_eq!(result.cycles, vec!["A"]); // C → A cycle detected
         assert_eq!(result.visited, 6); // A, B, C, D, D, A(cycle)

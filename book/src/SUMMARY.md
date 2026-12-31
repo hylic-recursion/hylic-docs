@@ -1,44 +1,23 @@
 # Summary
 
 [Introduction](./intro.md)
-[Quick Start](./quickstart.md)
-[Glossary](./glossary.md)
-
-# Benchmarks
-
-- [Results](./cookbook/benchmarks.md)
+[Quick start](./quickstart.md)
+[Moving from 0.8](./moving.md)
 
 # Concepts
 
-- [The recursive pattern](./concepts/separation.md)
-- [The three domains](./concepts/domains.md)
-- [Transforms and variance](./concepts/transforms.md)
-- [Lifts — cross-axis transforms](./concepts/lifts.md)
+- [The two halves and the executor](./concepts/hylomorphism.md)
+- [ψ: the shape of a tree](./guides/treeish.md)
+- [φ: what a tree comes to](./guides/fold.md)
+- [Lifts](./concepts/lifts.md)
+- [Seeds and entries](./concepts/seeds.md)
+- [Storage and threads](./guides/storage.md)
+- [Executors](./guides/execution.md)
+- [Theory](./design/theory.md)
 
-# Guides
+# The funnel in depth
 
-- [Fold: shaping the computation](./guides/fold.md)
-- [Graph: controlling traversal](./guides/treeish.md)
-- [Choosing an executor](./guides/execution.md)
-
-# Pipelines
-
-- [Overview](./pipeline/overview.md)
-- [Stage 1 — SeedPipeline](./pipeline/seed.md)
-- [Stage 1 — TreeishPipeline](./pipeline/treeish.md)
-- [Stage 2 — Stage2Pipeline](./pipeline/lifted.md)
-- [Sugars — the chainable surface](./pipeline/sugars.md)
-- [Wrap dispatch — reaching both Bases](./pipeline/wrap_dispatch.md)
-- [SeedNode — the seed-rooted row type](./pipeline/seednode.md)
-- [One-shot — OwnedPipeline](./pipeline/owned.md)
-- [Writing a custom Lift](./pipeline/custom_lift.md)
-
-# Executor (Funnel deep-dive)
-
-- [The Exec pattern](./executor-design/exec_pattern.md)
-- [Domain integration](./executor-design/domain_integration.md)
-- [Policy traits](./executor-design/policy_traits.md)
-- [Funnel overview](./funnel/overview.md)
+- [Overview](./funnel/overview.md)
 - [Policies and presets](./funnel/policies.md)
 - [CPS walk](./funnel/cps_walk.md)
 - [Continuations](./funnel/continuations.md)
@@ -48,6 +27,7 @@
 - [Queue strategies](./funnel/queue_strategies.md)
 - [Accumulation](./funnel/accumulation.md)
 - [Infrastructure](./funnel/infrastructure.md)
+- [Policy traits](./executor-design/policy_traits.md)
 - [Testing](./funnel/testing.md)
 
 # Cookbook
@@ -58,18 +38,10 @@
 - [Cycle detection](./cookbook/cycle_detection.md)
 - [Configuration inheritance](./cookbook/config_inheritance.md)
 - [Parallel execution](./cookbook/parallel_execution.md)
-- [Zero-cost performance](./cookbook/zero_cost_performance.md)
 - [Transformations](./cookbook/transformations.md)
 - [Module resolution](./cookbook/module_resolution.md)
-- [Explainer (case study)](./cookbook/explainer.md)
+- [Explaining a result](./cookbook/explainer.md)
 
-# Reference
+# Benchmarks
 
-- [Import patterns](./guides/imports.md)
-- [Concept map](./guides/concept_map.md)
-- [Domain system (legacy design)](./design/domains.md)
-- [Implementation notes](./design/implementation_notes.md)
-- [Theory](./design/theory.md)
-- [Algebra factorization](./design/milewski.md)
-- [Pipeline transformability](./design/pipeline_transformability.md)
-- [The type-level landscape](./design/type_level.md)
+- [Results](./cookbook/benchmarks.md)

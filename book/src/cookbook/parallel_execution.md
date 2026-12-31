@@ -1,92 +1,10 @@
 # Parallel execution
 
-hylic provides two built-in executors. `FUSED` runs the fold
-sequentially through callback-based recursion. The Funnel executor
-parallelizes the same fold across a scoped thread pool. Both are
-invoked through the same `.run()` method.
+A tree in two tables: the children of each index, and its value. The same
+pair runs on `Fused` and on the funnel, with a pool for one run, for several,
+and for several policies. The closures borrow the tables.
 
-## Sequential: `FUSED`
-
-Callback-based recursion on a single thread, with no overhead beyond
-the fold closures themselves:
-
-```rust,no_run
-use hylic::prelude::*;
-FUSED.run(&fold, &graph, &root);
-```
-
-## Parallel: Funnel
-
-The Funnel executor preserves the fused property — children are
-discovered through `graph.visit` and processed concurrently. No
-intermediate tree is built.
-
-### One-shot
-
-```rust,no_run
-use hylic::prelude::*;
-exec(funnel::Spec::default(8)).run(&fold, &graph, &root);
-```
-
-`Spec::default(n)` uses the Robust policy preset. `.run()` creates
-a scoped thread pool internally, runs the fold, and joins before
-returning.
-
-### Session scope
-
-For repeated folds, amortize pool creation:
-
-```rust,no_run
-exec(funnel::Spec::default(8)).session(|s| {
-    s.run(&fold1, &graph1, &root1);
-    s.run(&fold2, &graph2, &root2);
-});
-```
-
-The pool lives for the closure. Each `.run()` inside is cheap.
-
-### Explicit attach
-
-Provide the pool yourself:
-
-```rust,no_run
-funnel::Pool::with(8, |pool| {
-    let pw = exec(funnel::Spec::default(8)).attach(pool);
-    let sh = exec(funnel::Spec::for_wide_light(8)).attach(pool);
-    pw.run(&fold, &graph, &root);
-    sh.run(&fold, &graph, &root);
-});
-```
-
-Different policies can share a pool — each `.attach()` consumes a
-(Copy) Spec and binds it to the pool, producing a session-level
-executor.
-
-### Policy variants
-
-| Preset | Best for |
-|---|---|
-| `Spec::default(n)` | General purpose |
-| `Spec::for_wide_light(n)` | Wide trees (bf > 10) |
-| `Spec::for_deep_narrow(n)` | Deep chains (bf = 2) |
-| `Spec::for_low_overhead(n)` | Overhead-sensitive |
-| `Spec::for_high_throughput(n)` | Heavy balanced |
-
-See [Funnel policies](../funnel/policies.md) for the full decision
-guide and [The Exec pattern](../executor-design/exec_pattern.md) for
-the type-level design behind `.run()`, `.session()`, and `.attach()`.
-
-## External parallel options
-
-One additional strategy lives in a sibling crate:
-
-- **Rayon** (hylic-benchmark): `par_iter`-based fork-join
-
-## Working example
-
-This example uses a flat adjacency list — nodes are integer indices,
-children are looked up by index. The same fold runs sequentially
-(Fused) and in parallel (Funnel) with identical results.
+[Executors](../guides/execution.md) explains the choices.
 
 ```rust
 {{#include ../../../src/cookbook/parallel_execution.rs}}

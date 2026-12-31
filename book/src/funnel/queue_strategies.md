@@ -18,8 +18,7 @@ Workers interact through `TaskOps`:
 {{#include ../../../../hylic/src/exec/variant/funnel/policy/queue/mod.rs:task_ops}}
 ```
 
-`push` may hand the task back, and the caller then executes it inline.
-Neither built-in queue does. `try_acquire` encapsulates
+`try_acquire` encapsulates
 the strategy's acquisition policy.
 
 ## PerWorker: Chase-Lev deques + bitmask steal
@@ -57,7 +56,8 @@ digraph {
 
 **Try acquire**: Pop local deque first (cache-warm, zero contention).
 If empty, load bitmask, iterate set bits, steal FIFO from first
-non-empty deque. Clear bit if deque found empty.
+non-empty deque. If the deque is empty, clear its
+bit and look once more: the owner may have pushed in between.
 
 **Best for**: Trees with moderate-to-high branching. LIFO push + FIFO
 steal gives depth-first local execution with breadth-first work

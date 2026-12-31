@@ -1,5 +1,5 @@
 //! Minified module resolution — the pattern that motivated hylic.
-//! Demonstrates: SeedPipeline for lazy dependency discovery,
+//! Demonstrates: `grown` for lazy dependency discovery,
 //! error handling via Either, and seeds_for_fallible.
 
 #[cfg(test)]
@@ -7,7 +7,7 @@ mod tests {
     use either::Either;
     use std::collections::HashMap;
 
-    use hylic_pipeline::prelude::*;
+    use hylic::prelude::*;
     use insta::assert_snapshot;
 
     /// A module has a name and declares dependencies on other modules.
@@ -60,23 +60,16 @@ mod tests {
             // "ghost" is not in the registry — will produce an error
         ]);
 
-        // Node = Either<ResolveError, Module>. `seeds_for_fallible` adapts a
-        // valid-side edge function so errors produce no seeds.
-        let seeds_from_node: Edgy<Either<ResolveError, Module>, String> =
-            seeds_for_fallible(edgy(move |module: &Module| module.deps.clone()));
+        // seeds : N → [S]. An error has none.
+        let seeds = seeds_for_fallible(|module: &Module| module.deps.clone());
 
-        // grow: dependency name → Either<Error, Module>.
-        let grow = {
-            let reg = registry;
-            move |dep_name: &String| -> Either<ResolveError, Module> {
-                match reg.0.get(dep_name) {
-                    Some(m) => Either::Right(m.clone()),
-                    None => Either::Left(ResolveError(format!("not found: {}", dep_name))),
-                }
-            }
+        // grow : S → N
+        let grow = |name: String| match registry.0.get(&name) {
+            Some(module) => Either::Right(module.clone()),
+            None => Either::Left(ResolveError(format!("not found: {name}"))),
         };
 
-        let collect: Fold<Either<ResolveError, Module>, Resolved, Resolved> = fold(
+        let collect = fold(
             |node: &Either<ResolveError, Module>| match node {
                 Either::Right(m) => Resolved {
                     modules: vec![m.name.clone()],
@@ -87,24 +80,19 @@ mod tests {
                     errors: vec![e.0.clone()],
                 },
             },
-            |heap: &mut Resolved, child: &Resolved| {
-                heap.modules.extend(child.modules.iter().cloned());
-                heap.errors.extend(child.errors.iter().cloned());
+            |heap: &mut Resolved, child: Resolved| {
+                heap.modules.extend(child.modules);
+                heap.errors.extend(child.errors);
             },
-            |h: &Resolved| h.clone(),
+            |heap| heap,
         );
 
-        let pipeline: SeedPipeline<Shared, Either<ResolveError, Module>, String, Resolved, Resolved> =
-            SeedPipeline::new(grow, seeds_from_node, &collect);
-
-        let result: Resolved = pipeline.run_from_slice(
-            &FUSED,
-            &["app".to_string()],
-            Resolved {
-                modules: vec![],
-                errors: vec![],
-            },
-        );
+        // The run enters at a list of names, with an empty heap.
+        let nothing = Resolved {
+            modules: vec![],
+            errors: vec![],
+        };
+        let result = hylo(grown(seeds, grow), collect).run_from(&Fused, &["app".to_string()][..], nothing);
 
         assert!(result.modules.contains(&"utils".to_string()));
         assert!(result.modules.contains(&"app".to_string()));

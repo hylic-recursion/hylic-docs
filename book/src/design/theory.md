@@ -1,129 +1,145 @@
-# Theory notes
+# Theory
 
-hylic implements patterns from the theory of recursion schemes,
-adapted for Rust's type system. This page maps hylic's types to
-their formal names.
+hylic's traits are the parts of a hylomorphism, and its algebra has a form
+that is worth comparing with the monoidal one.
 
-## Catamorphism
+## The hylomorphism
 
-A catamorphism is a bottom-up fold over a recursive structure. The
-algebra is `F R → R` — given one layer of structure with children
-already folded to `R`, produce `R`. The carrier type `R` is the
-result at every subtree.
+Let `F X = N × [X]`: a node, and something for each child. A coalgebra
+`N → F N` unfolds a tree, an algebra `F R → R` folds one, and
 
-hylic factors this algebra into three steps through an intermediate
-type `H`:
-
-```
-F R → R  =  init(&N) → H, accumulate(&mut H, &R) per child, finalize(&H) → R
+```text
+h = φ ∘ F h ∘ ψ
 ```
 
-`H` is mutable working state internal to each node. `R` is the
-immutable result that flows between nodes. The bracket
-(init opens `H`, finalize closes to `R`) makes the invariant
-boundary explicit. See
-[The N-H-R algebra factorization](milewski.md) for the comparison
-with Milewski's monoidal decomposition and the equivalence under
-associative `⊕`.
+does both without the tree in between. It is a catamorphism after an
+anamorphism, fused. Classical recursion schemes put the shape of a tree into
+a type, as the fixed point of `F`. Here the shape is a function, so one node
+type can have many shapes, and a shape need not be stored anywhere.
 
-## Hylomorphism
+| | |
+|---|---|
+| ψ, the coalgebra | `Coalgebra<N>` |
+| φ, the algebra | `Algebra<N>` |
+| `h` | `Executor::run` |
+| `[N]`, a list by its fold | `&mut dyn FnMut(&mut dyn FnMut(N))` |
+| the banana-split law | `zip` |
+| a map of algebras | a lift |
+| a catamorphism that keeps its history | `explain` |
 
-When the tree structure is not materialized but discovered on demand
-(via a `Treeish` backed by lazy child discovery), the unfold
-(anamorphism) and fold (catamorphism) fuse — the tree exists only as
-a call stack, never as a data structure. This is a hylomorphism.
+## The algebra in three steps
 
-In hylic, every `Exec::run()` call is a hylomorphism: the executor
-receives a coalgebra (`Treeish<N>`, which produces children on
-demand) and an algebra (`FoldOps<N, H, R>`, which consumes them),
-and fuses both in a single recursive pass. `(N, Treeish<N>)` is
-hylic's runtime equivalent of the type-level `Fix (f a)` — the pair
-describes a root and a way to get children, recursively, without
-materializing the tree.
+φ takes all results of a node at once. An executor has them one at a time, so
+the algebra has a state `H` that takes them in:
 
-The [Funnel executor](../funnel/overview.md) parallelizes the
-hylomorphism using [CPS](../funnel/cps_walk.md) and
-[defunctionalized tasks](../funnel/continuations.md).
+```text
+init : N → H        accumulate : H × R → H        finalize : H → R
 
-## Anamorphism (seed-based discovery)
+φ(n, rs) = finalize (foldl accumulate (init n) rs)
+```
 
-An anamorphism builds recursive structure from a seed.
-[`SeedPipeline`](../pipeline/seed.md) encapsulates this:
-given a seed edge function (`Edgy<N, Seed>`) and a grow function
-(`Fn(&Seed) → N`), it constructs the treeish by composing
-`seeds_from_node.map(grow)` and handles the entry transition.
-Internally, `SeedLift` implements `Lift` to express the
-`SeedNode<N>` indirection as a fold transformation.
+This is a Moore machine for each node, and the form that Gonzalez' `foldl`
+gives to left folds. From outside, `H` doesn't show: an algebra is
+`∃H. (N → H) × (H × R → H) × (H → R)`. In Rust it is an associated type,
+since an executor has to store it.
 
-## Histomorphism (fold with history)
+```dot process
+digraph bracket {
+    rankdir=TB;
+    node [fontname="sans-serif", fontsize=9, shape=box, style="rounded,filled"];
+    edge [fontname="sans-serif", fontsize=8];
 
-The `Explainer` records the full computation trace at every node —
-initial heap, each child result folded in, and the final result.
-This corresponds to a histomorphism: a catamorphism where each node
-has access to the full computation history of its subtree.
+    subgraph cluster_child1 {
+        label="child 1"; labeljust=l; style="rounded,filled";
+        fillcolor="#f1f8e9"; color="#a5d6a7"; fontname="sans-serif"; fontsize=9;
+        c1_init [label="init : N → H", fillcolor="#c8e6c9"];
+        c1_fin  [label="finalize : H → R", fillcolor="#bbdefb"];
+        c1_init -> c1_fin;
+    }
+    subgraph cluster_child2 {
+        label="child 2"; labeljust=l; style="rounded,filled";
+        fillcolor="#f1f8e9"; color="#a5d6a7"; fontname="sans-serif"; fontsize=9;
+        c2_init [label="init : N → H", fillcolor="#c8e6c9"];
+        c2_fin  [label="finalize : H → R", fillcolor="#bbdefb"];
+        c2_init -> c2_fin;
+    }
+    subgraph cluster_parent {
+        label="parent"; labeljust=l; style="rounded,filled";
+        fillcolor="#f1f8e9"; color="#a5d6a7"; fontname="sans-serif"; fontsize=9;
+        p_init [label="init : N → H", fillcolor="#c8e6c9"];
+        p_acc1 [label="accumulate : H × R → H", fillcolor="#c8e6c9"];
+        p_acc2 [label="accumulate : H × R → H", fillcolor="#c8e6c9"];
+        p_fin  [label="finalize : H → R", fillcolor="#bbdefb"];
+        p_init -> p_acc1 -> p_acc2 -> p_fin;
+    }
+    c1_fin -> p_acc1 [label="R", color="#1565c0", fontcolor="#1565c0"];
+    c2_fin -> p_acc2 [label="R", color="#1565c0", fontcolor="#1565c0"];
+}
+```
 
-The Explainer's output (`ExplainerResult`) is analogous to the
-cofree comonad annotation. It is expressed as a
-[Lift](../concepts/lifts.md) — a fold transformation that changes the
-carrier types (`H → ExplainerHeap`, `R → ExplainerResult`). The
-original `R` is accessible via `ExplainerResult::orig_result`.
+A heap stays within its node. It can be a `Vec` that grows, while the result
+is an `Arc<[T]>` that is shared.
 
-## Algebra morphism (Lift)
+## The monoidal form
 
-`Lift<N, N2>` maps one fold algebra into another. It
-transforms the carrier types through two GATs (`MapH<H, R>`,
-`MapR<H, R>`) and can change the node type (`N → N2`) by extending
-the tree structure with new constructors.
+Milewski's [monoidal
+catamorphism](https://bartoszmilewski.com/2020/06/15/monoidal-catamorphisms/)
+splits an algebra in another way: `s : a → m` scatters into a monoid
+`(m, ⊕, ε)`, the tree is combined with `⊕`, and `g : m → b` gathers once, at
+the root.
 
-The SeedLift extends the tree with an entry-root constructor
-(`SeedNode<N>`: EntryRoot, Node) — the EntryRoot row's children
-are the per-seed grown nodes. The Explainer enriches the heap with trace data
-without changing the node type. Both are algebra morphisms: they
-transform the `F R → R` algebra into a different `F' R' → R'`
-algebra over a richer domain.
+| | hylic | monoidal |
+|---|---|---|
+| from a node | `init : N → H` | `s : a → m` |
+| combine | `accumulate : H × R → H` | `⊕ : m × m → m` |
+| out | `finalize : H → R`, at each node | `g : m → b`, at the root |
+| between nodes | `R` | `m` |
 
-`lift::run_lifted` applies the three trait methods (lift_treeish,
-lift_fold, lift_root), runs the lifted computation, and returns
-`MapR<H, R>`.
+**The monoidal form is a special case.** Take `H = R = m`, `init = s`,
+`accumulate = ⊕` and `finalize = id`. A node then comes to
+`s(n) ⊕ r₁ ⊕ r₂ …`, as it does there, and `g` is applied to the root's
+result.
 
-## Externalized tree structure
+The converse needs `H = R`, `finalize = id` and an associative `accumulate`
+with a unit. Sums, unions and concatenations have that. These don't:
 
-Classical recursion schemes encode tree structure via fixed points
-of functors (`Fix F`). The functor `F` defines one layer of shape
-(leaf, binary node, n-ary node), and `Fix F` is the recursive
-nesting.
+- **Counting children.** `accumulate((s, c), r) = (s + r, c + 1)` counts
+  calls, so grouping changes it.
+- **Brackets.** With `finalize(h) = "[" h "]"` the grouping is the output.
 
-hylic externalizes this as a runtime function: `Treeish<N>` is
-`Fn(&N, &mut dyn FnMut(&N))`. The node type `N` carries identity,
-not structure — the same `N` can be traversed by different treeish
-functions, and the same fold works with any tree shape. This
-trades compile-time structural guarantees for the orthogonal
-decomposition of fold, graph, and executor.
+In algebraic words, `accumulate` is an action of `R` on `H`. A monoid acting
+on itself is the case `H = R`.
 
-The pair `(N, Treeish<N>)` corresponds to a coalgebra `N → F N` —
-the treeish IS the coalgebra, producing one layer of children on
-demand. Combined with the fold algebra, the executor performs a
-fused hylomorphism.
+## What associativity would buy
 
-## Operations traits and domain abstraction
+With a monoid, neighbours can be combined before the ones to their left are
+done, and `n` children take `O(log n)` steps. The funnel doesn't do that. It
+runs the children in parallel and takes their results in from left to right.
+So it asks nothing of `accumulate`, and each result is dropped once it is in.
 
-`FoldOps<N, H, R>` and `TreeOps<N>` abstract the fold and graph
-operations from their storage. The standard types (`Fold`, `Treeish`)
-store closures behind Arc (the Shared domain). Alternative
-implementations can use Rc (Local), Box (Owned), or concrete structs
-(zero-boxing). The executor's recursion engine takes `&impl FoldOps +
-&impl TreeOps` — fully generic over the storage, monomorphized to
-zero overhead for concrete types.
+Where the combining itself is the work, put the grouping into the tree: a ψ
+that inserts balanced nodes between a parent and its children gives the same
+depth.
 
-The `Domain` trait with GATs maps the marker type (Shared, Local,
-Owned) to concrete fold types. Graph types are domain-independent —
-always Arc-based, always `Send + Sync`. The domain controls only
-how fold closures are stored.
+## The entry
 
-## Further reading
+A run from seeds starts where there is no node. Its labels are `N + E`, and
+both halves are defined on the sum:
 
-- Meijer, Fokkinga, Paterson. *Functional Programming with Bananas, Lenses, Envelopes and Barbed Wire.* (1991) — the original recursion schemes paper.
-- Milewski. [Monoidal Catamorphisms](https://bartoszmilewski.com/2020/06/15/monoidal-catamorphisms/) (2020) — a different algebra factorization. See [comparison](milewski.md).
-- Gonzalez. [foldl](https://hackage.haskell.org/package/foldl) — the left-fold-with-extraction pattern.
-- Kmett. [recursion-schemes](https://hackage.haskell.org/package/recursion-schemes) — Haskell reference implementation.
-- Malick. [recursion.wtf](https://recursion.wtf/) — practical recursion schemes in Rust.
+```text
+[ψ, enter] : N + E → [N]        [init, enter] : N + H₀ → H
+```
+
+`E` occurs once, at the top. So the sum isn't formed: the run is
+`forest(enter h₀, enter e)`, and `h = forest ∘ ⟨init, ψ⟩` below it.
+
+## Reading
+
+- Meijer, Fokkinga, Paterson. *Functional Programming with Bananas, Lenses,
+  Envelopes and Barbed Wire* (1991).
+- Milewski. [Monoidal
+  Catamorphisms](https://bartoszmilewski.com/2020/06/15/monoidal-catamorphisms/)
+  (2020).
+- Gonzalez. [foldl](https://hackage.haskell.org/package/foldl).
+- Kmett. [recursion-schemes](https://hackage.haskell.org/package/recursion-schemes).
+- Malick. [recursion.wtf](https://recursion.wtf/), recursion schemes in Rust.

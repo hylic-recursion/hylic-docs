@@ -1,7 +1,7 @@
 # Pool and Dispatch
 
 The pool provides persistent threads. The executor provides the work.
-A thin `Job` struct (two words) bridges them. The `dispatch` function
+A `Job` bridges them. The `dispatch` function
 encapsulates the full lifecycle: publish → body → seal → latch.
 
 ## PoolState
@@ -23,9 +23,9 @@ encapsulates the full lifecycle: publish → body → seal → latch.
 {{#include ../../../../hylic/src/exec/variant/funnel/pool.rs:job_struct}}
 ```
 
-`call` is a monomorphized `worker_entry::<N, H, R, F, G, P>` —
-a concrete function pointer, not vtable dispatch. `data` points to
-a stack-local `FoldState`. Two words, no allocation.
+The function runs `worker_entry` on the state of the fold, which lies on the
+caller's stack. The pool keeps a pointer to the job without its lifetime, and
+the latch below upholds it. This is the one place where a lifetime is erased.
 
 ## The dispatch lifecycle
 
@@ -76,7 +76,7 @@ digraph {
   wake [label="epoch wait\n(futex park)", fillcolor="#f5f5f5"];
   inc [label="in_job++\n(SeqCst)", fillcolor="#f8d7da"];
   load [label="job_ptr.load\n(SeqCst)", fillcolor="#fff3cd"];
-  call [label="if !null:\n(job.call)(data, idx)", fillcolor="#d4edda"];
+  call [label="if !null:\n(job.0)(idx)", fillcolor="#d4edda"];
   dec [label="in_job--\n(Release)", fillcolor="#f8d7da"];
 
   wake -> inc -> load -> call -> dec;
@@ -96,9 +96,9 @@ and the worker would then use a stack frame that is gone.
 {{#include ../../../../hylic/src/exec/variant/funnel/dispatch/mod.rs:run_fold}}
 ```
 
-Creates per-fold state (store, arenas, root cell, view, context),
-erases it to `*const ()` for the `Job`, and delegates to `dispatch`.
-The body walks the root and help-loops until `root_cell.is_done()`.
+Creates per-fold state (store, arenas, root cell, view, context) and hands
+it to `dispatch`.
+The body expands the entry, walks the first root and help-loops until `root_cell.is_done()`.
 
 ## Scoped pool
 
@@ -106,30 +106,6 @@ The body walks the root and help-loops until `root_cell.is_done()`.
 are joined when the closure returns. No leaked threads, no lifetime
 footguns.
 
-The pool is the executor's **Resource** (defined by the `Resource`
-GAT on `ExecutorSpec`). It can be provided explicitly via `.attach()`,
-or created internally by `.run()` / `.session()`:
-
-```rust,no_run
-use hylic::prelude::*;
-
-// One-shot: pool created + destroyed per fold
-exec(funnel::Spec::default(8)).run(&fold, &graph, &root);
-
-// Session: pool shared across folds
-exec(funnel::Spec::default(8)).session(|s| {
-    s.run(&fold, &graph, &root);
-    s.run(&fold, &graph, &root);
-});
-
-// Explicit attach: manual pool, multiple policies
-funnel::Pool::with(8, |pool| {
-    let pw = exec(funnel::Spec::default(8)).attach(pool);
-    let sh = exec(funnel::Spec::for_wide_light(8)).attach(pool);
-    pw.run(&fold, &graph, &root);
-    sh.run(&fold, &graph, &root);
-});
-```
-
+[Executors](../guides/execution.md) shows the ways to give a run its pool.
 Thread spawn/join cost is paid once per pool scope. Each `.run()`
 allocates working memory fresh — only threads are shared.

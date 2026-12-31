@@ -4,7 +4,7 @@ Two ways to fold child results into the parent's heap, selected at
 compile time via the `AccumulateStrategy` trait. Both preserve child
 order — accumulate is called in slot order regardless of which worker
 delivered first. This is what allows hylic's
-[non-associative accumulate](../design/milewski.md#the-general-case-h--r)
+[non-associative accumulate](../design/theory.md#the-monoidal-form)
 to run correctly in parallel:
 
 ```rust
@@ -17,8 +17,8 @@ detection. They differ in WHEN and HOW the heap is swept.
 ## OnArrival: streaming sweep
 
 Each delivery tries to sweep contiguous filled slots immediately.
-A CAS gate (bit 31 of `sweep: AtomicU32`) ensures only one thread
-sweeps at a time. A cursor (bits 0-30) tracks sweep progress.
+A CAS gate (the top bit of `sweep`) ensures only one thread
+sweeps at a time. A cursor in the other bits tracks sweep progress.
 
 ```dot process
 digraph {
@@ -27,7 +27,7 @@ digraph {
   edge [fontname="sans-serif", fontsize=9];
 
   slots [label="slot 0|slot 1|slot 2|slot 3", fillcolor="#f5f5f5"];
-  sweep [label="{sweep: AtomicU32|gate (bit 31) + cursor (0-30)}", fillcolor="#fff3cd"];
+  sweep [label="{sweep|gate (top bit) + cursor}", fillcolor="#fff3cd"];
   heap [label="heap: H\naccumulate as\nslots fill", fillcolor="#d4edda"];
 
   slots -> sweep [label="filled?"];
@@ -37,7 +37,7 @@ digraph {
 
 **Per-delivery flow**:
 1. Write result to slot, `filled.store(true, Release)`
-2. `state.fetch_add(1, AcqRel)` — take ticket
+2. `remaining.fetch_sub(1, AcqRel)` — take ticket
 3. Try CAS gate: if won, sweep contiguous filled slots from cursor
 4. If this was the last event (ticket), wait until the sweep completes
 
@@ -70,11 +70,11 @@ digraph {
 
 **Per-delivery flow**:
 1. Write result to slot
-2. `state.fetch_add(1, AcqRel)` — take ticket
+2. `remaining.fetch_sub(1, AcqRel)` — take ticket
 3. If last event: iterate all slots, accumulate, finalize
 
 **Advantage**: Zero CAS contention per delivery. Each delivery is
-~11ns (store + fetch_add only).
+~11ns (store + fetch_sub only).
 
 **Cost**: Cold-cache sweep if slots were written by other cores.
 

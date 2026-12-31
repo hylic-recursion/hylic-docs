@@ -23,18 +23,17 @@ thread count for one-shot execution. Arenas grow lazily via
 {{#include ../../../../hylic/src/exec/variant/funnel/policy/mod.rs:named_presets}}
 ```
 
-Nine names map to seven distinct monomorphizations:
+The presets:
 
 | Preset | Queue | Accumulate | Wake | Use case |
 |---|---|---|---|---|
-| `Default` / `Robust` | PerWorker | OnFinalize | EveryPush | All-rounder |
-| `GraphHeavy` | (same as Robust) | | | Large trees (alias for Robust) |
+| `Default` | PerWorker | OnFinalize | EveryPush | All-rounder |
 | `WideLight` | Shared | OnArrival | EveryPush | bf > 10 |
 | `LowOverhead` | PerWorker | OnFinalize | OncePerBatch | Noop-sensitive |
 | `PerWorkerArrival` | PerWorker | OnArrival | EveryPush | Streaming + deques |
 | `SharedDefault` | Shared | OnFinalize | EveryPush | Shared baseline |
 | `HighThroughput` | PerWorker | OnFinalize | EveryK\<4\> | Heavy balanced |
-| `StreamingWide` | Shared | OnArrival | OncePerBatch | Known +11% fold-hv |
+| `StreamingWide` | Shared | OnArrival | OncePerBatch | Streaming, few wakeups |
 | `DeepNarrow` | PerWorker | OnFinalize | EveryK\<2\> | bf=2 chains |
 
 ## Decision guide
@@ -54,7 +53,7 @@ digraph {
 
   wl [label="WideLight", shape=box, fillcolor="#cce5ff"];
   dn [label="DeepNarrow", shape=box, fillcolor="#d4edda"];
-  def [label="Default (Robust)", shape=box, fillcolor="#d4edda"];
+  def [label="Default", shape=box, fillcolor="#d4edda"];
   pwa [label="PerWorkerArrival", shape=box, fillcolor="#d4edda"];
 
   q1 -> wide [label="wide"];
@@ -67,31 +66,9 @@ digraph {
 }
 ```
 
-When unsure, use `Spec::default(n)` — the Robust preset has zero
-regressions on any benchmarked workload.
+When unsure, use `Spec::default(n)`.
 
-## The three usage tiers
-
-```rust,no_run
-use hylic::prelude::*;
-
-// One-shot: creates pool, runs, joins
-exec(funnel::Spec::default(8)).run(&fold, &graph, &root);
-
-// Session scope: pool lives for the closure, multiple folds share it
-exec(funnel::Spec::default(8)).session(|s| {
-    s.run(&fold1, &graph1, &root1);
-    s.run(&fold2, &graph2, &root2);
-});
-
-// Explicit attach: manual pool management
-funnel::Pool::with(8, |pool| {
-    exec(funnel::Spec::default(8)).attach(pool).run(&fold, &graph, &root);
-});
-```
-
-See [The Exec pattern](../executor-design/exec_pattern.md) for the
-type-level design behind these tiers.
+[Executors](../guides/execution.md) shows how a `Spec` gets its pool.
 
 ## Wake strategies
 

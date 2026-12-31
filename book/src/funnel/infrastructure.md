@@ -38,11 +38,9 @@ one slot per multi-child node.
   `fetch_add(1, Relaxed)` + one segment pointer load.
 - **`get(idx) → &T`**: segment pointer load + slot index. The
   returned reference is stable — subsequent allocs never invalidate it.
-- **Drop**: iterates all allocated slots and drops each value, then
-  frees all segments.
+- **Drop**: a slot holds an `Option`, so what is in it is dropped with it.
 
-`ArenaIdx` is `u32`, `Copy` — a plain integer index. No refcount.
-Passing an index across threads costs 4 bytes.
+`ArenaIdx` is a plain integer index. No refcount.
 
 ## ContArena\<T\>
 
@@ -53,10 +51,7 @@ Same segmented design as Arena, but with move-out semantics:
   exactly once per slot during [`fire_cont`](cascade.md)'s
   `Cont::Direct` handling.
 
-Drop frees segment memory only — every allocated slot was already
-`take()`n during the upward cascade. If the fold panics mid-execution,
-slots leak (no tracking bitset). This is accepted: panic during fold
-is not recoverable.
+What was never taken, because the fold panicked, is dropped with its slot.
 
 Used for parent [continuations](continuations.md) in single-child
 chains.
@@ -121,6 +116,12 @@ digraph {
 If a notification fires between `prepare()` and `wait()`, the epoch
 has changed and `wait` returns immediately — no lost wakeup.
 
+A notification costs a system call, so a push only sends one when a worker is
+idle. The worker counts itself as idle and then looks for work once more. The
+thread that pushes adds its task and then reads the count. A `SeqCst` fence
+between the two steps on each side makes sure that one of them sees the
+other.
+
 ## Why arenas, not per-node allocation
 
 - **Stable references**: segmented layout means `alloc()` never
@@ -131,14 +132,12 @@ has changed and `wait` returns immediately — no lost wakeup.
   per clone/drop.
 - **Lazy growth**: memory usage is proportional to actual tree size,
   not a pre-configured maximum. No capacity configuration needed.
-- **Bulk cleanup**: arena drop iterates allocated slots + frees
-  segments. No per-node free list interaction.
+- **Bulk cleanup**: an arena is freed as a whole.
 
 ## Streaming sweep and memory footprint
 
 With the [OnArrival accumulation strategy](accumulation.md), child
-results are moved out of their slots during the sweep (destructive
-read). Each result is borrowed for `fold.accumulate`, then dropped.
+results are moved out of their slots during the sweep, into `accumulate`.
 This means heap resources owned by result values (Strings, Vecs,
 etc.) are freed progressively as the sweep advances — not held
 alive until fold completion. See

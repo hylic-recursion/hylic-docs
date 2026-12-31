@@ -1,8 +1,8 @@
 # Cycle detection
 
 Detect cycles in a dependency graph. Cycle state lives in the
-node type (ancestor set), not the fold — the Treeish decides
-structure, the Fold just collects.
+node type (ancestor set), not the fold — ψ decides where the
+tree ends, φ just collects.
 
 ```rust
 {{#include ../../../src/cookbook/cycle_detection.rs}}

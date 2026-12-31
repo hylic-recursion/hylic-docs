@@ -15,10 +15,10 @@ thread and consumed on another.
 
 The unit of parallelism. Stored inline in deque slots (PerWorker)
 or queue segments (Shared). No heap allocation per task — the enum
-variant IS the data. `N` must be `Clone + Send` (cloned during
-`graph.visit`, sent across threads). `R` must be `Send` (results are
-moved across threads via destructive slot reads). `H` has no bounds
-— it travels inside `Cont::Direct`.
+variant IS the data. `N`, `H` and `R` are `Send`: a node is moved to the
+thread that takes its task, a heap travels in `Cont::Direct` or lies in a
+`ChainNode` that another thread finalizes, and a result is moved out of its
+slot by the thread that sweeps.
 
 ## Cont
 
@@ -33,7 +33,7 @@ what to do with a result:
 
 Terminal. Created once per fold. When `fire_cont` receives it, the
 fold is complete: the result is written to the `RootCell` and
-`fold_done` is signaled. Size: 8 bytes (one raw pointer).
+`fold_done` is signaled.
 
 The `RootCell` lives on `run_fold`'s stack — no heap allocation.
 The raw pointer is safe because `dispatch` waits for every worker to
@@ -42,23 +42,21 @@ leave the fold before `run_fold` returns.
 ### `Cont::Direct`
 
 Single-child fast path. The heap value travels WITH the continuation
-— no `ChainNode`, no `FoldChain`, no atomics. `parent_idx` is a
-`ContIdx(u32)` into the `ContArena`. When `fire_cont` receives it:
+— no `ChainNode`, no `FoldChain`, no atomics. `parent_idx` is an
+index into the `ContArena`. When `fire_cont` receives it:
 accumulate the result into the heap, finalize, take the parent
 continuation from the arena, continue the loop.
 
-Size: `sizeof(H) + 4` bytes.
 
 ### `Cont::Slot`
 
-Multi-child delivery. Two `u32` indices: `node` (arena index to the
+Multi-child delivery. Two indices: `node` (arena index to the
 `ChainNode`) and `slot` (which position in the `FoldChain`). When
 `fire_cont` receives it: deliver the result to the slot, check the
 [ticket](ticket_system.md). If this was the last event, sweep/finalize
 the chain and take the parent continuation. If not, return — another
 thread will finalize.
 
-Size: 8 bytes (two `u32`, regardless of `H` or `R`).
 
 ## ChainNode
 
@@ -119,7 +117,7 @@ digraph {
     label="run_fold stack"; style=filled; fillcolor="#ffcccc22"; color="#cc0000";
     fontname="sans-serif"; fontsize=9;
     wctx [label="WalkCtx\nrefs to fold, graph\narenas, view", fillcolor="#ffcccc"];
-    job [label="Job\nfn ptr + data ptr", fillcolor="#ffcccc"];
+    job [label="Job\n&dyn Fn(usize)", fillcolor="#ffcccc"];
   }
 
   subgraph cluster_arena {
@@ -147,19 +145,8 @@ digraph {
 }
 ```
 
-Deque stores tasks inline. Arena indices are `u32` (Copy, no
-refcount). The CPS pipeline has **zero heap allocations** on the
+Deque stores tasks inline. Arena indices are plain integers. The CPS pipeline has **zero heap allocations** on the
 critical path — RootCell is stack-local, arenas grow lazily via
 [segmented allocation](infrastructure.md), and tasks are stored
 inline in deque slots.
 
-## Size summary
-
-| Type | Size | Notes |
-|---|---|---|
-| `Cont::Root` | 8 bytes | raw pointer to stack-local RootCell |
-| `Cont::Direct` | `sizeof(H) + 4` | heap value + `ContIdx(u32)` |
-| `Cont::Slot` | 8 bytes | `ArenaIdx(u32) + SlotRef(u32)` |
-| `FunnelTask::Walk` | `sizeof(N) + sizeof(Cont) + tag` | stored inline in deque |
-| `ChainNode` | `sizeof(FoldChain) + sizeof(Option<Cont>)` | arena-allocated |
-| `RootCell` | `sizeof(Option<R>) + 1` | stack-local in `run_fold` |

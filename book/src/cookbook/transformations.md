@@ -1,14 +1,13 @@
 # Transformations
 
-Features as standalone functions matching the transformation contract.
-One domain, one base fold, one base graph. Each feature is a named
-function — defined separately, plugged in with a single method call.
+One computation, the cost of a task with all it depends on, and one change
+after the other. Each is a function of its own and goes in with one method.
 
-The phase-wrapping contract — each wrapper receives the original
-phase as a callable reference:
-- `wrap_init`: `Fn(&N, &dyn Fn(&N) -> H) -> H`
-- `wrap_accumulate`: `Fn(&mut H, &R, &dyn Fn(&mut H, &R))`
-- `wrap_finalize`: `Fn(&H, &dyn Fn(&H) -> R) -> R`
+A `wrap_` function runs in place of a step and gets that step to call:
+
+- `wrap_init`: `(&N, &dyn Fn(&N) -> H) -> H`
+- `wrap_accumulate`: `(&mut H, R, &dyn Fn(&mut H, R))`
+- `wrap_finalize`: `(H, &dyn Fn(H) -> R) -> R`
 
 ```rust
 {{#include ../../../src/cookbook/transformations.rs}}

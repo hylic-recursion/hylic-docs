@@ -1,12 +1,10 @@
 # Module resolution
 
-Lazy dependency resolution via `SeedPipeline`. A `grow` function
-resolves dependency references (seeds) into modules (nodes), which
-may themselves have dependencies. Error handling uses
-`Either<Error, Valid>` — error nodes are leaves with no children.
+A module lists the names of those it needs. Each name is a seed that grows
+into a module, or into an error if there is none. An error has no children,
+and the resolution collects both.
 
-See [Seed-based lazy discovery](../pipeline/seed.md) for
-the `SeedPipeline` API and its internal mechanics.
+[Seeds and entries](../concepts/seeds.md) explains `grown` and `run_from`.
 
 ```rust
 {{#include ../../../src/cookbook/module_resolution.rs}}

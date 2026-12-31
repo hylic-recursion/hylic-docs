@@ -13,17 +13,19 @@ without blocking.
 {{#include ../../../../hylic/src/exec/variant/funnel/cps/walk.rs:walk_cps}}
 ```
 
-The function takes `(wctx, node, cont)`:
+`walk_cps` takes `(wctx, node, cont)`:
 - `wctx`: per-worker context (queue handle + wake state)
 - `node`: the graph node to process
 - `cont`: what to do with this node's result
 
-It loops (trampolined for the inline child case), processing one
-node per iteration.
+It loops, one node per iteration. `expand` does the work for a node whose
+heap is made: it takes the children, pushes all but the first, and returns
+the first with its continuation. A run starts with `expand` on the entry's
+heap and the roots.
 
 ## Child-count branching
 
-After `graph.visit` returns, the child count determines the control flow:
+After `visit` returns, the child count determines the control flow:
 
 ```dot process
 digraph {
@@ -32,7 +34,7 @@ digraph {
   edge [fontname="sans-serif", fontsize=9];
 
   walk [label="walk_cps(node, cont)", fillcolor="#fff3cd"];
-  init [label="fold.init(&node)\ngraph.visit(callback)", fillcolor="#f5f5f5"];
+  init [label="init(&node)\nvisit(callback)", fillcolor="#f5f5f5"];
   leaf [label="0 children (leaf)\nfinalize → fire_cont(cont, result)", fillcolor="#d4edda"];
   single [label="1 child\nCont::Direct { heap }\nloop continues with child", fillcolor="#cce5ff"];
   multi [label="2+ children\nChainNode + FoldChain\nset_total\nloop continues with child₀", fillcolor="#f8d7da"];
@@ -121,10 +123,10 @@ to parallel work items.
 
 ## Streaming submission
 
-Children are pushed to the queue **during** `graph.visit`, not after.
+Children are pushed to the queue **during** `visit`, not after.
 Workers can steal siblings while the parent is still discovering
 more children. `append_slot` is called per child inside the callback;
-`set_total` is called after `graph.visit` returns. Between these two
+`set_total` is called after `visit` returns. Between these two
 events, workers may deliver results to already-appended slots. The
 [ticket system](ticket_system.md) handles this race.
 
