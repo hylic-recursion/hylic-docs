@@ -1,1 +1,1 @@
-On the 14 workloads of the matrix, the default funnel is faster than handrolled rayon on 0, even with it on 13 and slower on 1.
+On the 14 workloads of the matrix, the default funnel is faster than handrolled rayon on 7, even with it on 4 and slower on 3. The difference is +93.0% on noop_sm and at most 2.1% on the others.

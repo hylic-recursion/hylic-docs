@@ -11,7 +11,7 @@ on:
         default: '["matrix", "modsim", "overhead"]'
       machines:
         description: Machines for each suite, as JSON
-        default: '[1, 2, 3]'
+        default: '[1, 2, 3, 4, 5, 6]'
       hylic:
         description: Revision of hylic
         default: master
@@ -20,7 +20,7 @@ on:
         default: master
       measure:
         description: Seconds for each cell
-        default: '10'
+        default: '20'
 
 permissions:
   contents: read
@@ -72,6 +72,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          # the branch as it is now: a push may not carry older workflows
+          ref: ${{ github.ref_name }}
           path: hylic-docs
       - uses: actions/checkout@v4
         with:

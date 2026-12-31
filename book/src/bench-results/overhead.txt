@@ -1,19 +1,19 @@
 workload                     fused          hand.seq          real.seq
 ----------------------------------------------------------------------
-aggr_sm             41.5ms       ★    41.5ms   ≈ +0%    41.5ms   ≈ +0%
-bal_sm              72.5ms   ≈ +0%    72.4ms       ★    72.4ms   ≈ +0%
-deep_sm             29.0ms   ≈ +0%    29.0ms       ★    29.0ms   ≈ +0%
-fin_sm              36.4ms   ≈ +0%    36.3ms       ★    36.3ms   ≈ +0%
-graph-hv_sm         79.8ms   ≈ +0%    79.8ms       ★    79.8ms   ≈ +0%
-graph-io_sm         65.4ms       ★    65.4ms   ≈ +0%    65.4ms     +0%
-hash_sm              4.0ms   ≈ +0%     4.0ms       ★     4.0ms     +0%
-io_sm               41.9ms   ≈ +0%    41.8ms       ★    41.9ms   ≈ +0%
-lg-dense_sm         72.6ms   ≈ +0%    72.5ms       ★    72.6ms     +0%
-noop_sm                1µs  ≈ +20%       1µs       ★       8µs  +1068%
-parse-hv_sm         98.0ms       ★    98.0ms   ≈ +0%    98.0ms   ≈ +0%
-parse-lt_sm         25.4ms   ≈ +0%    25.4ms       ★    25.4ms   ≈ +0%
-wide_sm             29.0ms   ≈ +0%    29.0ms   ≈ +0%    29.0ms       ★
-xform_sm            41.7ms   ≈ +0%    41.7ms       ★    41.7ms   ≈ +0%
+aggr_sm             34.8ms   ≈ +0%    34.9ms       ★    34.9ms   ≈ +0%
+bal_sm              60.7ms   ≈ +0%    60.6ms       ★    60.8ms   ≈ +1%
+deep_sm             24.5ms   ≈ +1%    24.5ms       ★    24.4ms   ≈ +0%
+fin_sm              30.3ms   ≈ +0%    30.3ms       ★    30.5ms   ≈ +0%
+graph-hv_sm         67.2ms   ≈ +0%    66.9ms       ★    67.3ms   ≈ +1%
+graph-io_sm         61.4ms   ≈ +0%    61.4ms   ≈ +0%    61.3ms       ★
+hash_sm              3.3ms   ≈ +0%     3.3ms       ★     3.3ms   ≈ +1%
+io_sm               41.6ms   ≈ +0%    41.6ms       ★    41.6ms   ≈ +0%
+lg-dense_sm         61.1ms   ≈ +0%    61.0ms   ≈ +0%    60.9ms       ★
+noop_sm                1µs    +43%       1µs       ★       7µs  +1327%
+parse-hv_sm         82.1ms   ≈ +0%    81.8ms       ★    82.0ms   ≈ +0%
+parse-lt_sm         21.2ms   ≈ +0%    21.2ms   ≈ +0%    21.2ms       ★
+wide_sm             24.3ms       ★    24.4ms   ≈ +0%    24.5ms   ≈ +0%
+xform_sm            34.8ms       ★    34.8ms   ≈ +0%    34.9ms   ≈ +1%
 
 ★ is the fastest. ≈ is within the margin of error (95 %) of it.
-3 machines: AMD EPYC 9V74 80-Core Processor, Intel(R) Xeon(R) 6975P-C, 4 threads. hylic 0.9.0+v0.8.3-6-ge14aa8f, rustc 1.101.0. 2026-12-31.
+6 machines: AMD EPYC 9V45 96-Core Processor, AMD EPYC 9V74 80-Core Processor, Intel(R) Xeon(R) 6975P-C, 4 threads. hylic 0.9.0+v0.9.0, rustc 1.101.0. 2026-12-31.

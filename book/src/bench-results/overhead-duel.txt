@@ -1,1 +1,1 @@
-On the 14 workloads of the matrix, fused is faster than a handrolled recursion on 0, even with it on 14 and slower on 0.
+On the 14 workloads of the matrix, fused is faster than a handrolled recursion on 0, even with it on 13 and slower on 1. The difference is +43.1% on noop_sm and at most 0.7% on the others.

@@ -1,8 +1,5 @@
 # Benchmark results
 
-> These numbers are preliminary, from a short run on three machines. A longer
-> one is under way.
-
 {{#include ../bench-results/matrix-duel.txt}}
 
 {{#include ../bench-results/modsim-duel.txt}}
