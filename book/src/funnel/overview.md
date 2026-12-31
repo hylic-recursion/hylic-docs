@@ -212,7 +212,7 @@ benchmark-informed recommendations.
 | [CPS walk](cps_walk.md) | The downward pass: how nodes are processed and tasks created |
 | [Continuations](continuations.md) | `FunnelTask`, `Cont`, `ChainNode`, `RootCell` — the CPS data types |
 | [Cascade](cascade.md) | `fire_cont`: the trampolined upward pass |
-| [Ticket system](ticket_system.md) | Packed `AtomicU64` for exactly-one-finalizer detection |
+| [Ticket system](ticket_system.md) | One countdown for exactly-one-finalizer detection |
 | [Pool and dispatch](pool_dispatch.md) | Thread pool, `Job` struct, the `dispatch()` CPS lifecycle |
 | [Queue strategies](queue_strategies.md) | PerWorker (Chase-Lev + bitmask) vs Shared (StealQueue) |
 | [Accumulation](accumulation.md) | OnArrival (streaming sweep) vs OnFinalize (bulk) |

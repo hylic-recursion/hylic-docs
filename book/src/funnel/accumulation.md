@@ -60,7 +60,7 @@ digraph {
   edge [fontname="sans-serif", fontsize=9];
 
   slots [label="slot 0|slot 1|slot 2|slot 3", fillcolor="#f5f5f5"];
-  ticket [label="{state: AtomicU64|events_done | total}", fillcolor="#fff3cd"];
+  ticket [label="remaining", fillcolor="#fff3cd"];
   heap [label="heap: H\nbulk accumulate\nby last event", fillcolor="#d4edda"];
 
   slots -> ticket [label="deliver\n(store + ticket)"];

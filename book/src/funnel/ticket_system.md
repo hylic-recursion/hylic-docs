@@ -1,7 +1,7 @@
-# Ticket System: Packed AtomicU64
+# Ticket System: one countdown
 
 Each multi-child node has K+1 concurrent events: K child deliveries
-and 1 `set_total`. A single `AtomicU64` determines which event is
+and 1 `set_total`. A single counter determines which event is
 last — the **finalizer**. No separate counters, no missed completions.
 
 ## The problem
@@ -29,81 +29,62 @@ With `delivered: AtomicU32` and `total_known: AtomicBool` separately:
 
 Neither sees the complete state. Both exit. The fold hangs.
 
-## The solution: packed state
+## The solution: one countdown
 
 ```rust
 {{#include ../../../../hylic/src/exec/variant/funnel/cps/chain.rs:fold_chain_struct}}
 ```
 
-`state: AtomicU64` packs both counters into one word:
-
-| Bits 63–32 | Bits 31–0 |
-|---|---|
-| `total` (0 = unknown) | `events_done` |
-
-```rust
-{{#include ../../../../hylic/src/exec/variant/funnel/cps/chain.rs:state_packing}}
-```
+`remaining` is the total minus the deliveries. It is negative until the
+total is set.
 
 ## How it works
 
-Each event does a single `fetch_add` on `state`:
+Each event changes `remaining` once and looks at what it was before:
 
 ```rust
-{{#include ../../../../hylic/src/exec/variant/funnel/cps/chain.rs:deliver_ticket}}
+{{#include ../../../../hylic/src/exec/variant/funnel/cps/chain.rs:tickets}}
 ```
 
-**Delivery** adds 1 to the low 32 bits (`events_done`).
-**`set_total`** adds `pack_total(K)` to the high 32 bits.
-
-`fetch_add` is a read-modify-write (RMW) — atomically reads the
-previous state, modifies it, and writes back. No window for
-interleaving. Each event gets a unique snapshot of the previous state.
-
-The finalizer condition on `prev`:
-- Delivery: `prev_total > 0 && prev_done + 1 >= prev_total`
-- `set_total`: `prev_done >= total`
+The event that brings it to 0 is the last one.
 
 ## State transition examples
 
-Deliveries before set_total:
+Two deliveries before `set_total`:
 
 ```dot process
 digraph {
   rankdir=LR;
-  node [shape=record, fontname="monospace", fontsize=10];
-  s0 [label="{done:0|total:0}"];
-  s1 [label="{done:1|total:0}"];
-  s2 [label="{done:2|total:0}"];
-  s3 [label="{done:2|total:3}"];
-  s4 [label="{done:3|total:3|FINALIZER}", style="filled", fillcolor="#d4edda"];
-  s0 -> s1 [label="deliver(0)"];
-  s1 -> s2 [label="deliver(1)"];
+  node [shape=box, fontname="monospace", fontsize=10];
+  s0 [label="0"];
+  s1 [label="-1"];
+  s2 [label="-2"];
+  s3 [label="1"];
+  s4 [label="0: finalizer", style="filled", fillcolor="#d4edda"];
+  s0 -> s1 [label="deliver"];
+  s1 -> s2 [label="deliver"];
   s2 -> s3 [label="set_total(3)"];
-  s3 -> s4 [label="deliver(2)"];
+  s3 -> s4 [label="deliver"];
 }
 ```
 
-All deliveries before set_total (set_total is finalizer):
+All deliveries before `set_total`, which then finalizes:
 
 ```dot process
 digraph {
   rankdir=LR;
-  node [shape=record, fontname="monospace", fontsize=10];
-  s0 [label="{done:0|total:0}"];
-  s1 [label="{done:1|total:0}"];
-  s2 [label="{done:2|total:0}"];
-  s3 [label="{done:3|total:0}"];
-  s4 [label="{done:3|total:3|FINALIZER}", style="filled", fillcolor="#d4edda"];
-  s0 -> s1 [label="deliver(0)"];
-  s1 -> s2 [label="deliver(1)"];
-  s2 -> s3 [label="deliver(2)"];
+  node [shape=box, fontname="monospace", fontsize=10];
+  s0 [label="0"];
+  s1 [label="-1"];
+  s2 [label="-2"];
+  s3 [label="-3"];
+  s4 [label="0: finalizer", style="filled", fillcolor="#d4edda"];
+  s0 -> s1 [label="deliver"];
+  s1 -> s2 [label="deliver"];
+  s2 -> s3 [label="deliver"];
   s3 -> s4 [label="set_total(3)"];
 }
 ```
-
-In every interleaving, exactly one event transitions the state to
-`{done ≥ total, total > 0}`.
 
 ## Why the tickets are AcqRel
 
@@ -112,19 +93,15 @@ memory ordering, so even relaxed tickets pick exactly one finalizer.
 
 The finalizer also reads the slots, the overflow buffers and the heap,
 and other threads wrote those. With `AcqRel`, each ticket publishes what
-its thread wrote before it, and the last ticket acquires all of them. The
-finalizer takes the number of children from the ticket itself.
+its thread wrote before it, and the last ticket acquires all of them.
 
 ## The exactly-one-finalizer proof
 
 **Claim**: For K children, exactly one of K+1 events identifies
 itself as the finalizer.
 
-**Proof**: The K+1 `fetch_add` operations form a total order (RMW
-linearization). Each returns a unique `prev`. Before `set_total`
-fires, `total = 0` in all `prev` values — no delivery can satisfy
-the condition. After `set_total` fires, each subsequent delivery
-increments `done`. The delivery that pushes `done` to `total` is the
-first (and only) to satisfy the condition. If all deliveries fire
-before `set_total`, then `set_total` sees `prev_done ≥ total` and is
-the finalizer. QED.
+**Proof**: The K+1 operations on `remaining` are totally ordered. Before
+`set_total` the value only falls from 0, so no event brings it to 0. From
+`set_total` on it is the number of deliveries still to come, and it
+reaches 0 once: with `set_total` if none are left, else with the last
+delivery.

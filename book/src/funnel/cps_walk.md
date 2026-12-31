@@ -134,9 +134,8 @@ events, workers may deliver results to already-appended slots. The
 {{#include ../../../../hylic/src/exec/variant/funnel/dispatch/worker.rs:push_task}}
 ```
 
-`push` goes through the policy's queue handle. If the queue is
-full, the task is executed inline (Cilk overflow protocol). Otherwise,
-the wake strategy decides whether to notify a parked worker.
+`push` goes through the policy's queue handle. Then the wake strategy
+decides whether to notify a parked worker.
 
 ## Worked example
 

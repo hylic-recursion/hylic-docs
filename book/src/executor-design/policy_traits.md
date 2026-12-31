@@ -71,7 +71,7 @@ Two implementations:
 | | PerWorker | Shared |
 |---|---|---|
 | **Spec** | `PerWorkerSpec { deque_capacity }` (Copy) | `SharedSpec` (ZST, Copy) |
-| **Store** | `Vec<WorkerDeque>` + `AtomicU64` bitmask | `StealQueue` |
+| **Store** | `Vec<WorkerDeque>` + bitmask | `StealQueue` |
 | **Handle** | refs to own deque + all deques + bitmask | ref to queue |
 
 ## Bundling: FunnelPolicy

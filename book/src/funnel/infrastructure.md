@@ -8,52 +8,25 @@ in [`run_fold`](pool_dispatch.md) and dropped at fold completion.
 ## SegmentedSlab\<T\> — the allocation foundation
 
 Arena and ContArena share a common backing store: `SegmentedSlab<T>`.
-It grows lazily in 64-slot segments, never invalidating existing
+It grows lazily, never invalidating existing
 references. This is the key invariant that makes it safe under the
 [CPS walk](cps_walk.md) where `alloc()` and `get()` interleave
 with live references during recursive child discovery.
 
-The design follows the same `AtomicPtr` CAS pattern used by the
-[`StealQueue`'s SegmentTable](queue_strategies.md):
-
-```dot process
-digraph {
-  rankdir=TB;
-  node [shape=record, fontname="monospace", fontsize=10, style="filled"];
-  edge [fontname="sans-serif", fontsize=9];
-
-  table [label="segments: Box<[AtomicPtr]>\n4096 entries (32KB)", fillcolor="#e8e8e8"];
-  s0 [label="Segment 0\n64 slots", fillcolor="#d4edda"];
-  s1 [label="Segment 1\n64 slots", fillcolor="#d4edda"];
-  s2 [label="(null — not yet needed)", fillcolor="#f5f5f5"];
-  sn [label="...", shape=plaintext];
-
-  table -> s0 [label="Acquire load"];
-  table -> s1 [label="Acquire load"];
-  table -> s2 [style=dashed, label="null"];
-  table -> sn [style=invis];
-}
-```
+Its slots live in `Segments`, which the
+[`StealQueue`](queue_strategies.md) and the `WorkerDeque` use as well. The
+first segment has 64 slots, and each one after it twice as many as the one
+before. A segment is allocated when its first slot is needed, and by one
+thread.
 
 On `alloc()`:
-1. `next.fetch_add(1, Relaxed)` — atomic bump, returns linear index
-2. Decompose index: segment = `idx >> 6`, offset = `idx & 0x3F`
-3. `ensure_segment(seg)` — Acquire load; if null, allocate + CAS
-4. Write value to slot
+1. `next.fetch_add(1, Relaxed)` returns the index
+2. The index gives the segment and the offset
+3. The value is written to the slot
 
-On `get(idx)` / `take(idx)`:
-1. Acquire load the segment pointer (L1 cache hit on hot path)
-2. Index into the segment's slot array
+`get(idx)` and `take(idx)` read the slot.
 
-Segment allocation races (multiple threads hit a new segment
-simultaneously) are resolved by the CAS: one thread installs its
-segment, losers free theirs. Exactly one segment is installed per
-position.
-
-**Memory profile**: A fold over a 200-node tree with bf=8 allocates
-~2 segments (128 slots) instead of pre-allocating 4096. Initial
-overhead: 32KB for the null-pointer table. Growth: one heap
-allocation per 64 elements. Maximum capacity: 262,144 elements.
+There is no maximum capacity.
 
 ## Arena\<T\>
 
@@ -90,8 +63,8 @@ chains.
 
 ## WorkerDeque\<T\>
 
-Chase-Lev work-stealing deque. Fixed-capacity ring buffer with
-power-of-2 masking.
+Chase-Lev work-stealing deque without a ring: positions only grow, in
+`Segments`.
 
 The deque provides per-worker local task storage for the
 [PerWorker queue strategy](queue_strategies.md):
@@ -112,13 +85,11 @@ digraph {
 
 - **Owner**: LIFO push/pop from bottom (no atomics in fast path)
 - **Stealers**: FIFO steal from top (CAS for contention)
-- `ManuallyDrop<T>` wrapping prevents double-free on speculative
-  reads between pop and steal
+- A stealer reads a task before it owns it. No position that a stealer may
+  be reading is written again
 - Cache-padded: `bottom` and `top` on separate 128-byte lines
 
-If the deque is full, `push` returns the task to the caller, which
-executes it inline (Cilk overflow protocol). This makes the fixed
-capacity a performance knob, not a correctness hazard.
+The deque is never full.
 
 ## EventCount
 
@@ -155,7 +126,7 @@ has changed and `wait` returns immediately — no lost wakeup.
 - **Stable references**: segmented layout means `alloc()` never
   invalidates existing pointers. `Vec`-backed growth would require
   reallocation, breaking live references in `walk_cps`.
-- **No refcounting**: `ArenaIdx` is `Copy`, 4 bytes. The equivalent
+- **No refcounting**: `ArenaIdx` is `Copy`. The equivalent
   with per-node allocation would be `Arc<ChainNode>` at ~10-15ns
   per clone/drop.
 - **Lazy growth**: memory usage is proportional to actual tree size,

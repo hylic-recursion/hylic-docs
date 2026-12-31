@@ -18,8 +18,8 @@ Workers interact through `TaskOps`:
 {{#include ../../../../hylic/src/exec/variant/funnel/policy/queue/mod.rs:task_ops}}
 ```
 
-`push` returns `Some(task)` if the queue is full — the caller
-executes inline (Cilk overflow protocol). `try_acquire` encapsulates
+`push` may hand the task back, and the caller then executes it inline.
+Neither built-in queue does. `try_acquire` encapsulates
 the strategy's acquisition policy.
 
 ## PerWorker: Chase-Lev deques + bitmask steal
