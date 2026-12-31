@@ -72,8 +72,8 @@ async function loadBenchFragment(name) {
 
 Each scenario is a `TreeSpec` (node count, branching factor)
 and a `WorkSpec` (per-phase CPU burn amounts plus an optional
-I/O spin-wait). `busy_work` is a deterministic `u64` LCG loop
-inside `black_box`; `spin_wait_us` is a wall-clock busy-wait.
+I/O spin-wait). `busy_work` is a loop of dependent
+arithmetic, one copy for all runners; `spin_wait_us` is a wall-clock busy-wait.
 The scenarios cover a *shape* space — shallow-wide, deep-narrow,
 accumulate-heavy, finalize-heavy, I/O-bound, graph-discovery —
 not any specific production workload.
