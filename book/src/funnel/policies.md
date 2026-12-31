@@ -66,6 +66,11 @@ digraph {
 }
 ```
 
+`WideLight` and `StreamingWide` combine a shared queue with accumulation on
+arrival. They suit folds whose `accumulate` is cheap. On `aggr`, the workload
+that spends its time there, they take about 26 % longer than rayon in the
+[benchmarks](../cookbook/benchmarks.md).
+
 When unsure, use `Spec::default(n)`.
 
 [Executors](../guides/execution.md) shows how a `Spec` gets its pool.
