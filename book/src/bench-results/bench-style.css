@@ -1,5 +1,7 @@
 
+.bench-heatmap { overflow-x: auto; }
 .bench-heatmap table {
+    width: max-content;
     border-collapse: collapse;
     font-family: 'SF Mono', 'Consolas', 'Monaco', monospace;
     font-size: 12px;
@@ -20,6 +22,7 @@
     padding: 4px 10px;
     border: 1px solid #444;
     text-align: right;
+    background: #1e1e1e;
     color: #f0f0f0;
     white-space: nowrap;
 }
@@ -33,11 +36,17 @@
     background: #1e1e1e;
     color: #555;
 }
+.bench-heatmap td.front {
+    border: 2px solid #b8a04a;
+}
 .bench-heatmap td.best {
     border: 2px solid #ffd700;
     font-weight: 700;
     color: #fff;
 }
+.bench-heatmap td.faster { background: #1f6b3a; }
+.bench-heatmap td.even { background: #4a4a4a; }
+.bench-heatmap td.slower { background: #8a3a2a; }
 .bench-heatmap .delta {
     color: #ccc;
     font-size: 10px;

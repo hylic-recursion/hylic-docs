@@ -1,1 +1,1 @@
-On the 14 workloads of the matrix, fused is faster than a handrolled recursion on 3, even with it on 5 and slower on 6.
+On the 14 workloads of the matrix, fused is faster than a handrolled recursion on 0, even with it on 14 and slower on 0.

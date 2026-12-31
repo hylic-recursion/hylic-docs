@@ -1,80 +1,76 @@
-<div class="bench-heatmap" data-title="Overhead — framework cost">
+<div class="bench-heatmap" data-title="Overhead: the cost of the framework">
 <table>
-<tr><th class="wl-header">workload</th>
-<th>fused</th>
-<th>hand.seq</th>
-<th>real.seq</th>
-</tr>
+<tr><th class="wl-header">workload</th><th>fused</th><th>hand.seq</th><th>real.seq</th></tr>
 <tr><td class="wl">aggr_sm</td>
-<td class="cell best" style="background:hsl(120, 55%, 38%)">★ 42.9ms</td>
-<td class="cell" style="background:hsl(0, 70%, 38%)">43.7ms <span class='delta'>+2%</span></td>
-<td class="cell best" style="background:hsl(117, 55%, 38%)">★ 42.9ms</td>
+<td class="cell best" style="background:hsl(120, 55%, 38%)">41.5ms <span class="delta">★</span></td>
+<td class="cell front" style="background:hsl(120, 55%, 38%)">41.5ms <span class="delta">≈ +0%</span></td>
+<td class="cell front" style="background:hsl(120, 55%, 38%)">41.5ms <span class="delta">≈ +0%</span></td>
 </tr>
 <tr><td class="wl">bal_sm</td>
-<td class="cell" style="background:hsl(0, 70%, 38%)">76.3ms <span class='delta'>+2%</span></td>
-<td class="cell best" style="background:hsl(109, 56%, 38%)">★ 75.0ms</td>
-<td class="cell best" style="background:hsl(120, 55%, 38%)">★ 74.9ms</td>
+<td class="cell front" style="background:hsl(120, 55%, 38%)">72.5ms <span class="delta">≈ +0%</span></td>
+<td class="cell best" style="background:hsl(120, 55%, 38%)">72.4ms <span class="delta">★</span></td>
+<td class="cell front" style="background:hsl(120, 55%, 38%)">72.4ms <span class="delta">≈ +0%</span></td>
 </tr>
 <tr><td class="wl">deep_sm</td>
-<td class="cell best" style="background:hsl(120, 55%, 38%)">★ 29.9ms</td>
-<td class="cell" style="background:hsl(0, 70%, 38%)">30.7ms <span class='delta'>+3%</span></td>
-<td class="cell" style="background:hsl(36, 66%, 38%)">30.4ms <span class='delta'>+2%</span></td>
+<td class="cell front" style="background:hsl(120, 55%, 38%)">29.0ms <span class="delta">≈ +0%</span></td>
+<td class="cell best" style="background:hsl(120, 55%, 38%)">29.0ms <span class="delta">★</span></td>
+<td class="cell front" style="background:hsl(120, 55%, 38%)">29.0ms <span class="delta">≈ +0%</span></td>
 </tr>
 <tr><td class="wl">fin_sm</td>
-<td class="cell best" style="background:hsl(109, 56%, 38%)">★ 37.6ms</td>
-<td class="cell best" style="background:hsl(120, 55%, 38%)">★ 37.5ms</td>
-<td class="cell" style="background:hsl(0, 70%, 38%)">38.3ms <span class='delta'>+2%</span></td>
+<td class="cell front" style="background:hsl(120, 55%, 38%)">36.4ms <span class="delta">≈ +0%</span></td>
+<td class="cell best" style="background:hsl(120, 55%, 38%)">36.3ms <span class="delta">★</span></td>
+<td class="cell front" style="background:hsl(120, 55%, 38%)">36.3ms <span class="delta">≈ +0%</span></td>
 </tr>
 <tr><td class="wl">graph-hv_sm</td>
-<td class="cell best" style="background:hsl(120, 55%, 38%)">★ 81.9ms</td>
-<td class="cell" style="background:hsl(0, 70%, 38%)">83.5ms <span class='delta'>+2%</span></td>
-<td class="cell" style="background:hsl(81, 60%, 38%)">82.4ms <span class='delta'>+1%</span></td>
+<td class="cell front" style="background:hsl(120, 55%, 38%)">79.8ms <span class="delta">≈ +0%</span></td>
+<td class="cell best" style="background:hsl(120, 55%, 38%)">79.8ms <span class="delta">★</span></td>
+<td class="cell front" style="background:hsl(120, 55%, 38%)">79.8ms <span class="delta">≈ +0%</span></td>
 </tr>
 <tr><td class="wl">graph-io_sm</td>
-<td class="cell best" style="background:hsl(47, 64%, 38%)">★ 66.7ms</td>
-<td class="cell" style="background:hsl(0, 70%, 38%)">66.8ms <span class='delta'>+1%</span></td>
-<td class="cell best" style="background:hsl(120, 55%, 38%)">★ 66.3ms</td>
+<td class="cell best" style="background:hsl(120, 55%, 38%)">65.4ms <span class="delta">★</span></td>
+<td class="cell front" style="background:hsl(120, 55%, 38%)">65.4ms <span class="delta">≈ +0%</span></td>
+<td class="cell" style="background:hsl(120, 55%, 38%)">65.4ms <span class="delta">+0%</span></td>
 </tr>
 <tr><td class="wl">hash_sm</td>
-<td class="cell" style="background:hsl(0, 70%, 38%)">4.1ms <span class='delta'>+1%</span></td>
-<td class="cell best" style="background:hsl(120, 55%, 38%)">★ 4.0ms</td>
-<td class="cell" style="background:hsl(18, 68%, 38%)">4.1ms <span class='delta'>+1%</span></td>
+<td class="cell front" style="background:hsl(120, 55%, 38%)">4.0ms <span class="delta">≈ +0%</span></td>
+<td class="cell best" style="background:hsl(120, 55%, 38%)">4.0ms <span class="delta">★</span></td>
+<td class="cell" style="background:hsl(119, 55%, 38%)">4.0ms <span class="delta">+0%</span></td>
 </tr>
 <tr><td class="wl">io_sm</td>
-<td class="cell best" style="background:hsl(24, 67%, 38%)">★ 42.0ms</td>
-<td class="cell best" style="background:hsl(120, 55%, 38%)">★ 41.9ms</td>
-<td class="cell best" style="background:hsl(0, 70%, 38%)">★ 42.0ms</td>
+<td class="cell front" style="background:hsl(120, 55%, 38%)">41.9ms <span class="delta">≈ +0%</span></td>
+<td class="cell best" style="background:hsl(120, 55%, 38%)">41.8ms <span class="delta">★</span></td>
+<td class="cell front" style="background:hsl(120, 55%, 38%)">41.9ms <span class="delta">≈ +0%</span></td>
 </tr>
 <tr><td class="wl">lg-dense_sm</td>
-<td class="cell" style="background:hsl(0, 70%, 38%)">76.5ms <span class='delta'>+2%</span></td>
-<td class="cell" style="background:hsl(88, 59%, 38%)">75.3ms <span class='delta'>+1%</span></td>
-<td class="cell best" style="background:hsl(120, 55%, 38%)">★ 74.8ms</td>
+<td class="cell front" style="background:hsl(120, 55%, 38%)">72.6ms <span class="delta">≈ +0%</span></td>
+<td class="cell best" style="background:hsl(120, 55%, 38%)">72.5ms <span class="delta">★</span></td>
+<td class="cell" style="background:hsl(120, 55%, 38%)">72.6ms <span class="delta">+0%</span></td>
 </tr>
 <tr><td class="wl">noop_sm</td>
-<td class="cell" style="background:hsl(107, 57%, 38%)">0.0ms <span class='delta'>+112%</span></td>
-<td class="cell best" style="background:hsl(120, 55%, 38%)">★ 0.0ms</td>
-<td class="cell" style="background:hsl(0, 70%, 38%)">0.0ms <span class='delta'>+1018%</span></td>
+<td class="cell front" style="background:hsl(76, 60%, 38%)">1µs <span class="delta">≈ +20%</span></td>
+<td class="cell best" style="background:hsl(120, 55%, 38%)">1µs <span class="delta">★</span></td>
+<td class="cell" style="background:hsl(0, 70%, 38%)">8µs <span class="delta">+1068%</span></td>
 </tr>
 <tr><td class="wl">parse-hv_sm</td>
-<td class="cell" style="background:hsl(0, 70%, 38%)">102.8ms <span class='delta'>+2%</span></td>
-<td class="cell" style="background:hsl(39, 65%, 38%)">102.1ms <span class='delta'>+1%</span></td>
-<td class="cell best" style="background:hsl(120, 55%, 38%)">★ 100.7ms</td>
+<td class="cell best" style="background:hsl(120, 55%, 38%)">98.0ms <span class="delta">★</span></td>
+<td class="cell front" style="background:hsl(120, 55%, 38%)">98.0ms <span class="delta">≈ +0%</span></td>
+<td class="cell front" style="background:hsl(120, 55%, 38%)">98.0ms <span class="delta">≈ +0%</span></td>
 </tr>
 <tr><td class="wl">parse-lt_sm</td>
-<td class="cell best" style="background:hsl(120, 55%, 38%)">★ 26.7ms</td>
-<td class="cell" style="background:hsl(0, 70%, 38%)">27.4ms <span class='delta'>+2%</span></td>
-<td class="cell" style="background:hsl(28, 67%, 38%)">27.2ms <span class='delta'>+2%</span></td>
+<td class="cell front" style="background:hsl(120, 55%, 38%)">25.4ms <span class="delta">≈ +0%</span></td>
+<td class="cell best" style="background:hsl(120, 55%, 38%)">25.4ms <span class="delta">★</span></td>
+<td class="cell front" style="background:hsl(120, 55%, 38%)">25.4ms <span class="delta">≈ +0%</span></td>
 </tr>
 <tr><td class="wl">wide_sm</td>
-<td class="cell best" style="background:hsl(0, 70%, 38%)">★ 30.5ms</td>
-<td class="cell best" style="background:hsl(120, 55%, 38%)">★ 30.4ms</td>
-<td class="cell best" style="background:hsl(33, 66%, 38%)">★ 30.5ms</td>
+<td class="cell front" style="background:hsl(120, 55%, 38%)">29.0ms <span class="delta">≈ +0%</span></td>
+<td class="cell front" style="background:hsl(120, 55%, 38%)">29.0ms <span class="delta">≈ +0%</span></td>
+<td class="cell best" style="background:hsl(120, 55%, 38%)">29.0ms <span class="delta">★</span></td>
 </tr>
 <tr><td class="wl">xform_sm</td>
-<td class="cell" style="background:hsl(0, 70%, 38%)">44.6ms <span class='delta'>+3%</span></td>
-<td class="cell best" style="background:hsl(120, 55%, 38%)">★ 43.4ms</td>
-<td class="cell" style="background:hsl(94, 58%, 38%)">43.7ms <span class='delta'>+1%</span></td>
+<td class="cell front" style="background:hsl(120, 55%, 38%)">41.7ms <span class="delta">≈ +0%</span></td>
+<td class="cell best" style="background:hsl(120, 55%, 38%)">41.7ms <span class="delta">★</span></td>
+<td class="cell front" style="background:hsl(120, 55%, 38%)">41.7ms <span class="delta">≈ +0%</span></td>
 </tr>
 </table>
-<p class="bench-timestamp">Generated: 2026-04-11 03:27</p>
+<p class="bench-timestamp">★ is the fastest. ≈ is within the margin of error (95 %) of it. 3 machines: AMD EPYC 9V74 80-Core Processor, Intel(R) Xeon(R) 6975P-C, 4 threads. hylic 0.9.0+v0.8.3-6-ge14aa8f, rustc 1.101.0. 2026-12-31.</p>
 </div>
