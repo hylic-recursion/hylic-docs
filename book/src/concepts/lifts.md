@@ -55,3 +55,7 @@ One that no combination gives is an algebra or a coalgebra around another:
 ```
 
 `by_ref` borrows a pair, for a chain that should leave the original as it is.
+
+A lift may change the node type as well, and give each node something to know
+about its surroundings. [Streaming out of a tree](../cookbook/streaming.md)
+uses that to write output in order while the tree is still running.

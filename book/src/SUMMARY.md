@@ -40,6 +40,7 @@
 - [Parallel execution](./cookbook/parallel_execution.md)
 - [Transformations](./cookbook/transformations.md)
 - [Module resolution](./cookbook/module_resolution.md)
+- [Streaming out of a tree](./cookbook/streaming.md)
 - [Explaining a result](./cookbook/explainer.md)
 
 # Benchmarks

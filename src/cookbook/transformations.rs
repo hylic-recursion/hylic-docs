@@ -93,9 +93,11 @@ mod tests {
         }
     }
 
+    type Accumulate<'a> = dyn Fn(&mut u64, u64) + 'a;
+
     /// Leaves out what comes to less than `threshold`.
-    fn skip_small_children(threshold: u64) -> impl Fn(&mut u64, u64, &dyn Fn(&mut u64, u64)) {
-        move |heap: &mut u64, child: u64, accumulate: &dyn Fn(&mut u64, u64)| {
+    fn skip_small_children(threshold: u64) -> impl Fn(&mut u64, u64, &Accumulate<'_>) {
+        move |heap: &mut u64, child: u64, accumulate: &Accumulate<'_>| {
             if child >= threshold {
                 accumulate(heap, child);
             }

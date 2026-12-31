@@ -5,4 +5,5 @@ pub mod fibonacci;
 pub mod filesystem_summary;
 pub mod module_resolution;
 pub mod parallel_execution;
+pub mod streaming;
 pub mod transformations;
