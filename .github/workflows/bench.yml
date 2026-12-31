@@ -1,0 +1,100 @@
+name: bench
+
+# Runs the benchmarks on GitHub's machines, each suite on several, and pushes
+# the report to a branch.
+
+on:
+  workflow_dispatch:
+    inputs:
+      suites:
+        description: Suites, as JSON
+        default: '["matrix", "modsim", "overhead"]'
+      machines:
+        description: Machines for each suite, as JSON
+        default: '[1, 2, 3]'
+      hylic:
+        description: Revision of hylic
+        default: master
+      benchmark:
+        description: Revision of hylic-benchmark
+        default: master
+      measure:
+        description: Seconds for each cell
+        default: '10'
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    strategy:
+      matrix:
+        suite: ${{ fromJSON(inputs.suites) }}
+        machine: ${{ fromJSON(inputs.machines) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: hylic-recursion/hylic
+          ref: ${{ inputs.hylic }}
+          path: hylic
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: hylic-recursion/hylic-benchmark
+          ref: ${{ inputs.benchmark }}
+          path: hylic-benchmark
+      - uses: dtolnay/rust-toolchain@stable
+      - name: hylic from its checkout
+        run: |
+          mkdir .cargo
+          printf '[patch.crates-io]\nhylic = { path = "hylic" }\n' > .cargo/config.toml
+      - name: measure
+        env:
+          SUITE: ${{ matrix.suite }}
+          HYLIC_BENCH_MEASURE: ${{ inputs.measure }}
+          HYLIC_BENCH_WARMUP: 1
+          HYLIC_BENCH_SAMPLES: 50
+        run: make -C hylic-benchmark "bench-$SUITE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.suite }}-${{ matrix.machine }}
+          path: |
+            hylic-benchmark/target/bench-latest/${{ matrix.suite }}/criterion/**/new/estimates.json
+            hylic-benchmark/target/bench-latest/${{ matrix.suite }}/machine.json
+
+  report:
+    needs: run
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: hylic-docs
+      - uses: actions/checkout@v4
+        with:
+          repository: hylic-recursion/hylic-benchmark
+          ref: ${{ inputs.benchmark }}
+          path: hylic-benchmark
+      - uses: actions/download-artifact@v4
+        with:
+          path: runs
+      - name: report
+        env:
+          SUITES: ${{ inputs.suites }}
+        run: |
+          jq -r '.[]' <<<"$SUITES" | while read -r suite; do
+            python3 hylic-benchmark/scripts/bench-report.py --group "$suite" \
+              --run runs/"$suite"-* --output-dir hylic-docs/book/src/bench-results | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+      - name: push
+        working-directory: hylic-docs
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git checkout -b "bench-$GITHUB_RUN_ID"
+          git add book/src/bench-results
+          git commit -m "benchmark results"
+          git push origin "bench-$GITHUB_RUN_ID"
